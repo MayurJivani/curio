@@ -1,0 +1,71 @@
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { clubRoutes } from './club';
+
+const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+function token(claims: object) {
+  const body = `${b64({ alg: 'EdDSA', kid: 'k1' })}.${b64(claims)}`;
+  return `${body}.${sign(null, Buffer.from(body), privateKey).toString('base64url')}`;
+}
+
+let base = '';
+let server: ReturnType<express.Express['listen']>;
+beforeAll(async () => {
+  const app = express().use(clubRoutes({
+    publicUrl: 'http://localhost:4431',
+    fetchKeys: async () => ({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] }),
+  }));
+  await new Promise<void>(r => { server = app.listen(0, () => r()); });
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => { server.close(); });
+
+const get = (path: string, cookie = '') => fetch(base + path, { redirect: 'manual', headers: { cookie } });
+
+async function begin() {
+  const res = await get('/auth/club/start');
+  const url = new URL(res.headers.get('location')!);
+  expect(url.origin + url.pathname).toBe('https://club.futile.studio/sso/authorize');
+  expect(url.searchParams.get('client')).toBe('curio');
+  expect(url.searchParams.get('redirect_uri')).toBe('http://localhost:4431/auth/club/callback');
+  const set = res.headers.get('set-cookie')!;
+  expect(set).toMatch(/HttpOnly/i);
+  expect(set).toMatch(/Path=\/auth\/club/);
+  return url.searchParams.get('state')!;
+}
+
+const claims = (state: string) => {
+  const now = Math.floor(Date.now() / 1000);
+  return { iss: 'https://club.futile.studio', aud: 'curio', sub: randomUUID(), email: 'p@x.dev', name: 'Peggy G', nonce: state, iat: now, exp: now + 120, jti: randomUUID() };
+};
+
+describe('club sign-in', () => {
+  it('keeps the Club name in a session after a valid callback', async () => {
+    const state = await begin();
+    const cb = await get(`/auth/club/callback?state=${state}&token=${token(claims(state))}`, `club_sso_state=${state}`);
+    expect(cb.status).toBe(302);
+    expect(cb.headers.get('location')).toBe('/');
+    const session = cb.headers.getSetCookie().find(c => c.startsWith('curio_club='))!.split(';')[0];
+    expect(await (await get('/api/club/me', session)).json()).toEqual({ name: 'Peggy G' });
+    expect(await (await get('/api/club/me')).json()).toEqual({ name: null });
+  });
+
+  it('rejects a callback whose state does not match the cookie', async () => {
+    const state = await begin();
+    const cb = await get(`/auth/club/callback?state=${state}&token=${token(claims(state))}`, 'club_sso_state=someone-elses-state');
+    expect(cb.headers.get('location')).toBe('/?club=failed');
+    expect(cb.headers.getSetCookie().some(c => c.startsWith('curio_club='))).toBe(false);
+  });
+
+  it('rejects a token signed by another key', async () => {
+    const state = await begin();
+    const other = generateKeyPairSync('ed25519').privateKey;
+    const body = `${b64({ alg: 'EdDSA', kid: 'k1' })}.${b64(claims(state))}`;
+    const forged = `${body}.${sign(null, Buffer.from(body), other).toString('base64url')}`;
+    const cb = await get(`/auth/club/callback?state=${state}&token=${forged}`, `club_sso_state=${state}`);
+    expect(cb.headers.get('location')).toBe('/?club=failed');
+  });
+});

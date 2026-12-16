@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { RuleError, type Action } from '../shared/engine.ts';
 import { cachedImage } from './art/images.ts';
+import { clubRoutes } from './club.ts';
 import type { Artwork } from './art/providers.ts';
 import { Rooms, type Room } from './rooms.ts';
 
@@ -19,6 +20,7 @@ const rooms = new Rooms(DATA, catalog);
 
 const app = express();
 app.disable('x-powered-by');
+app.use(clubRoutes({ publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${PORT}`, clubUrl: process.env.CLUB_URL || undefined }));
 app.get('/health', (_req, res) => { res.json({ ok: true, rooms: rooms.rooms.size }); });
 app.get('/api/catalog', (_req, res) => {
   res.set('cache-control', 'public, max-age=3600');

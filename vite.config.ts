@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react(), tailwind()],
   server: {
     host: true,
-    proxy: { '/api': api, '/img': api, '/health': api, '/socket.io': { target: api, ws: true } },
+    proxy: { '/api': api, '/img': api, '/health': api, '/auth/club': api, '/socket.io': { target: api, ws: true } },
   },
   test: { include: ['shared/**/*.test.ts', 'server/**/*.test.ts'] },
 });

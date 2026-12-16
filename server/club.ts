@@ -1,0 +1,48 @@
+import { randomBytes } from 'node:crypto';
+import { Router, type Request } from 'express';
+import { createClubSso, STATE_COOKIE } from './club-sso.js';
+
+// Curio has no accounts: a Club sign-in only remembers { sub, name } so the entry form can fill the name in.
+const SESSION_COOKIE = 'curio_club';
+const DAY = 86_400_000;
+
+const cookie = (req: Request, name: string) =>
+  req.headers.cookie?.split(/;\s*/).find(c => c.startsWith(`${name}=`))?.slice(name.length + 1);
+
+export function clubRoutes(o: { publicUrl: string; clubUrl?: string; fetchKeys?: () => Promise<unknown> }) {
+  const club = createClubSso({ client: 'curio', ...o });
+  // shortcut: sessions live in memory and vanish on restart (the name stays in localStorage), move to DATA_DIR if that matters.
+  const sessions = new Map<string, { sub: string; name: string; exp: number }>();
+  const secure = (req: Request) => req.secure || req.get('x-forwarded-proto') === 'https' || o.publicUrl.startsWith('https:');
+  const router = Router();
+
+  router.get('/auth/club/start', (req, res) => {
+    const { url, state } = club.start();
+    res.cookie(STATE_COOKIE, state, { httpOnly: true, secure: secure(req), sameSite: 'lax', maxAge: 600_000, path: '/auth/club' });
+    res.redirect(url);
+  });
+
+  router.get('/auth/club/callback', async (req, res) => {
+    res.clearCookie(STATE_COOKIE, { path: '/auth/club' });
+    try {
+      const { sub, name } = await club.finish(req.query, cookie(req, STATE_COOKIE));
+      const now = Date.now();
+      for (const [k, s] of sessions) if (s.exp < now) sessions.delete(k);
+      const id = randomBytes(24).toString('base64url');
+      sessions.set(id, { sub, name: name ?? '', exp: now + 30 * DAY });
+      res.cookie(SESSION_COOKIE, id, { httpOnly: true, secure: secure(req), sameSite: 'lax', maxAge: 30 * DAY, path: '/' });
+      res.redirect('/');
+    } catch (e) {
+      console.warn('club sign-in failed:', e instanceof Error ? e.message : e);
+      res.redirect('/?club=failed');
+    }
+  });
+
+  router.get('/api/club/me', (req, res) => {
+    const s = sessions.get(cookie(req, SESSION_COOKIE) ?? '');
+    res.set('cache-control', 'no-store');
+    res.json({ name: s && s.exp > Date.now() ? s.name : null });
+  });
+
+  return router;
+}
