@@ -1,10 +1,10 @@
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ARTIST_META, Painting, PROVIDERS, useCatalog, type Work } from './art';
 import { navigate } from './App';
 import { remember, send } from './net';
 import { AUCTION_NAMES, type AuctionType } from '../shared/engine';
-import { Icon, MUSEUMS, Paddle, Wordmark } from './ui';
+import { ClubLabel, Icon, MUSEUMS, Paddle, Wordmark } from './ui';
 import { RulesBody } from './Panels';
 import { Beta, QrScanner, useKnockListen } from './JoinBy';
 
@@ -33,18 +33,10 @@ function Entry() {
   const [museum, setMuseum] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [club, setClub] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const knock = useKnockListen(c => navigate(`/r/${c}`));
 
-  useEffect(() => {
-    fetch('/api/club/me').then(r => r.json()).then(({ name }: { name: string | null }) => {
-      if (!name) return;
-      setClub(name);
-      setName(name.slice(0, 18));
-      localStorage.setItem('curio:name', name.slice(0, 18));
-    }).catch(() => {});
-  }, []);
+  const clubName = (n: string) => { setName(n.slice(0, 18)); localStorage.setItem('curio:name', n.slice(0, 18)); };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -92,11 +84,8 @@ function Entry() {
       <button className="btn btn-red w-full" disabled={busy}>
         <Icon name="gavel" /> {mode === 'create' ? 'Open the saleroom' : 'Take a seat'}
       </button>
+      <div className="mt-3"><ClubLabel join={mode === 'join'} onName={clubName} /></div>
       <p className="mt-3 text-xs text-dust">3 to 5 dealers. Phones work as private paddles; any laptop or TV can show the table.</p>
-      <p className="mt-2 text-xs text-dust">
-        {club ? <>Signed in with Futile Club as <span className="font-semibold text-ink">{club}</span></> : <a href="/auth/club/start" className="underline hover:text-vermilion">Sign in with Futile Club</a>}
-        {!club && new URLSearchParams(location.search).get('club') === 'failed' && <span role="alert"> · That sign-in did not go through.</span>}
-      </p>
     </form>
   );
 }

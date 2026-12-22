@@ -5,7 +5,7 @@ import { Landing, MuseumPicker } from './Landing';
 import { Lobby } from './Lobby';
 import { bind, forget, remember, saved, send, unbind, useSnapshot } from './net';
 import { Saleroom } from './Saleroom';
-import { Icon, Wordmark } from './ui';
+import { ClubLabel, Icon, Wordmark } from './ui';
 
 const subs = new Set<() => void>();
 export function navigate(to: string) {
@@ -92,6 +92,7 @@ function JoinHere({ code, taken, onJoined, error, setError }: { code: string; ta
         <MuseumPicker value={museum} onChange={setMuseum} taken={taken} />
         {error && <p role="alert" className="text-sm text-vermilion-deep">{error}</p>}
         <button className="btn btn-red w-full"><Icon name="gavel" />Take a seat</button>
+        <ClubLabel join onName={n => { setName(n.slice(0, 18)); localStorage.setItem('curio:name', n.slice(0, 18)); }} />
       </form>
     </Notice>
   );

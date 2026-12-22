@@ -60,6 +60,15 @@ describe('club sign-in', () => {
     expect(cb.headers.getSetCookie().some(c => c.startsWith('curio_club='))).toBe(false);
   });
 
+  it('returns to the room the sign-in started from, and nowhere else', async () => {
+    const back = async (ret: string) => {
+      const state = await begin();
+      return (await get(`/auth/club/callback?state=${state}&token=${token(claims(state))}`, `club_sso_state=${state}; curio_club_return=${ret}`)).headers.get('location');
+    };
+    expect(await back('%2Fr%2FKDRT')).toBe('/r/KDRT');
+    expect(await back('%2F%2Fevil.com')).toBe('/');
+  });
+
   it('rejects a token signed by another key', async () => {
     const state = await begin();
     const other = generateKeyPairSync('ed25519').privateKey;

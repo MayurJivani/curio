@@ -5,6 +5,9 @@ import { createClubSso, STATE_COOKIE } from './club-sso.js';
 // Curio has no accounts: a Club sign-in only remembers { sub, name } so the entry form can fill the name in.
 const SESSION_COOKIE = 'curio_club';
 const DAY = 86_400_000;
+const RETURN_COOKIE = 'curio_club_return';
+// Only a room path survives the round trip, so the return cannot become an open redirect.
+const back = (p: unknown) => (typeof p === 'string' && /^\/r\/[A-Za-z]{4}$/.test(p) ? p : '/');
 
 const cookie = (req: Request, name: string) =>
   req.headers.cookie?.split(/;\s*/).find(c => c.startsWith(`${name}=`))?.slice(name.length + 1);
@@ -18,12 +21,15 @@ export function clubRoutes(o: { publicUrl: string; clubUrl?: string; fetchKeys?:
 
   router.get('/auth/club/start', (req, res) => {
     const { url, state } = club.start();
-    res.cookie(STATE_COOKIE, state, { httpOnly: true, secure: secure(req), sameSite: 'lax', maxAge: 600_000, path: '/auth/club' });
+    const opts = { httpOnly: true, secure: secure(req), sameSite: 'lax', maxAge: 600_000, path: '/auth/club' } as const;
+    res.cookie(STATE_COOKIE, state, opts);
+    res.cookie(RETURN_COOKIE, back(req.query.return), opts);
     res.redirect(url);
   });
 
   router.get('/auth/club/callback', async (req, res) => {
     res.clearCookie(STATE_COOKIE, { path: '/auth/club' });
+    res.clearCookie(RETURN_COOKIE, { path: '/auth/club' });
     try {
       const { sub, name } = await club.finish(req.query, cookie(req, STATE_COOKIE));
       const now = Date.now();
@@ -31,7 +37,7 @@ export function clubRoutes(o: { publicUrl: string; clubUrl?: string; fetchKeys?:
       const id = randomBytes(24).toString('base64url');
       sessions.set(id, { sub, name: name ?? '', exp: now + 30 * DAY });
       res.cookie(SESSION_COOKIE, id, { httpOnly: true, secure: secure(req), sameSite: 'lax', maxAge: 30 * DAY, path: '/' });
-      res.redirect('/');
+      res.redirect(back(decodeURIComponent(cookie(req, RETURN_COOKIE) ?? '')));
     } catch (e) {
       console.warn('club sign-in failed:', e instanceof Error ? e.message : e);
       res.redirect('/?club=failed');
