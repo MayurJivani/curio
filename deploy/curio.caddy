@@ -1,5 +1,7 @@
 http://curio.futile.studio {
 	import common
+	# Scan QR needs the camera and Listen (Knock) the microphone, on this origin only.
+	header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
 	# Table display and phones share one socket; buffered, a sealed-bid reveal reaches screens at different times.
 	reverse_proxy 127.0.0.1:4431 {
 		flush_interval -1

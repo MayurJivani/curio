@@ -4,6 +4,7 @@ import { navigate } from './App';
 import { MuseumPicker } from './Landing';
 import { forget, send, unbind, type Snapshot } from './net';
 import { Icon, MUSEUMS, Paddle, Wordmark } from './ui';
+import { KnockAnnounce } from './JoinBy';
 
 export function Lobby({ s }: { s: Snapshot }) {
   const { room } = s;
@@ -36,6 +37,7 @@ export function Lobby({ s }: { s: Snapshot }) {
           <div>
             <p className="text-sm text-charcoal">Room code</p>
             <p className="num text-[clamp(4rem,12vw,8rem)] font-semibold leading-none tracking-[0.12em]">{room.code}</p>
+            <div className="mt-3"><KnockAnnounce code={room.code} /></div>
           </div>
           <p className="serif max-w-[40ch] text-lg leading-snug text-charcoal">
             The doors are open. Dealers join at <span className="num text-ink">{location.host}</span> with this code, or by the link.

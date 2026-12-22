@@ -6,6 +6,7 @@ import { remember, send } from './net';
 import { AUCTION_NAMES, type AuctionType } from '../shared/engine';
 import { Icon, MUSEUMS, Paddle, Wordmark } from './ui';
 import { RulesBody } from './Panels';
+import { Beta, QrScanner, useKnockListen } from './JoinBy';
 
 export function MuseumPicker({ value, onChange, taken = [] }: { value: number; onChange: (i: number) => void; taken?: number[] }) {
   return (
@@ -33,6 +34,8 @@ function Entry() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [club, setClub] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const knock = useKnockListen(c => navigate(`/r/${c}`));
 
   useEffect(() => {
     fetch('/api/club/me').then(r => r.json()).then(({ name }: { name: string | null }) => {
@@ -64,13 +67,19 @@ function Entry() {
           </button>
         ))}
       </div>
-      {mode === 'join' && (
-        <label className="mb-4 block">
-          <span className="mb-1 block text-sm text-charcoal">Room code</span>
-          <input className="field num uppercase tracking-[0.3em]" value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))}
-            placeholder="KDRT" inputMode="text" autoCapitalize="characters" autoComplete="off" required minLength={4} />
-        </label>
-      )}
+      {mode === 'join' && (scanning ? <QrScanner onScan={c => navigate(`/r/${c}`)} onClose={() => setScanning(false)} /> : (
+        <div className="mb-4">
+          <label htmlFor="code" className="mb-1 block text-sm text-charcoal">Room code</label>
+          <div className="flex gap-2">
+            <input id="code" className="field num min-w-0 flex-1 uppercase tracking-[0.3em]" value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))}
+              placeholder="KDRT" inputMode="text" autoCapitalize="characters" autoComplete="off" required minLength={4} />
+            <button type="button" className="btn min-h-12 px-3" onClick={() => setScanning(true)}>Scan QR</button>
+            <button type="button" className={`btn min-h-12 px-3 ${knock.state === 'listening' ? 'btn-ink' : ''}`} aria-pressed={knock.state === 'listening'}
+              disabled={knock.state === 'starting'} onClick={() => void knock.toggle()}>{knock.label} <Beta /></button>
+          </div>
+          {knock.help && <p role="status" className="mt-1 text-xs text-dust">{knock.help}</p>}
+        </div>
+      ))}
       <label className="mb-4 block">
         <span className="mb-1 block text-sm text-charcoal">Your name, as the catalogue will print it</span>
         <input className="field" value={name} onChange={e => setName(e.target.value)} maxLength={18} required placeholder="e.g. Peggy" autoComplete="nickname" />
