@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { HEADERS, providers, type Artwork, type Kind } from './providers';
@@ -12,9 +13,9 @@ const ARTISTS: Spec[] = [
   { name: 'Agnes Field', queries: ['Joseph Mallord William Turner', 'Claude Monet', 'James McNeill Whistler', 'George Inness', 'Camille Corot', 'Pierre Bonnard', 'Édouard Vuillard', 'Georges Seurat', 'Paul Signac', 'Henri-Edmond Cross', 'John Henry Twachtman', 'Albert Pinkham Ryder'] },
   { name: 'Juno Flux', kinds: ['print'], queries: ['Katsushika Hokusai', 'Utagawa Hiroshige', 'Kitagawa Utamaro', 'Henri de Toulouse-Lautrec', 'Alphonse Mucha', 'Félix Vallotton', 'Jules Chéret', 'Théophile-Alexandre Steinlen', 'Utagawa Kuniyoshi', 'Kawase Hasui', 'Pierre Bonnard', 'Edvard Munch'] },
 ];
-const TARGET = 26, MIN = 16;
+const TARGET = 45, MIN = 16;
 const LIMIT: Record<Artwork['provider'], number> = { aic: 12, cma: 8, met: 4 };
-const BAD_TITLE = /\b(frame|verso|recto|fragment|photograph of|back of|study sheet)\b/i;
+const BAD_TITLE = /\b(frame|verso|recto|fragment|photograph of|back of|study sheet|nude|assassinations?|starving)\b/i;
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const nameMatch = (artist: string, q: string) => { const a = ` ${norm(artist)} `, t = norm(q).split(' '); return a.includes(` ${t[0]} `) && a.includes(` ${t.at(-1)} `); };
@@ -28,7 +29,15 @@ async function imageOk(a: Artwork) {
 }
 
 const seenIds = new Set<string>(), seenImages = new Set<string>(), seenKeys = new Set<string>();
+const keyOf = (a: Artwork) => `${norm(a.title)}|${norm(a.artist)}`;
+const mark = (a: Artwork) => { seenIds.add(a.id); seenImages.add(a.imageUrl); seenKeys.add(keyOf(a)); };
 const failed = new Map<string, string>();
+
+// A re-ingest keeps every catalogued work whose image still loads: live rooms hang cards by artwork id.
+const file = fileURLToPath(new URL('./catalog.json', import.meta.url));
+const previous = new Map<string, Artwork[]>(existsSync(file)
+  ? (JSON.parse(readFileSync(file, 'utf8')).artists as { name: string; works: Artwork[] }[]).map(a => [a.name, a.works]) : []);
+for (const works of previous.values()) works.forEach(mark);
 
 async function collect(spec: Spec): Promise<Artwork[]> {
   // one list per (query, provider), then round-robin so no single painter dominates
@@ -47,14 +56,14 @@ async function collect(spec: Spec): Promise<Artwork[]> {
     }
   }
   const out: Artwork[] = [];
+  for (const a of previous.get(spec.name) ?? []) if (out.length < TARGET && await imageOk(a)) out.push(a);
   for (let i = 0; out.length < TARGET && lists.some((l) => i < l.length); i++) {
     for (const l of lists) {
       const a = l[i];
       if (!a || out.length >= TARGET) continue;
-      const key = `${norm(a.title)}|${norm(a.artist)}`;
-      if (seenIds.has(a.id) || seenImages.has(a.imageUrl) || seenKeys.has(key) || BAD_TITLE.test(a.title)) continue;
+      if (seenIds.has(a.id) || seenImages.has(a.imageUrl) || seenKeys.has(keyOf(a)) || BAD_TITLE.test(a.title)) continue;
       if (a.width && a.height && (a.width / a.height < 0.5 || a.width / a.height > 2)) continue;
-      seenIds.add(a.id); seenImages.add(a.imageUrl); seenKeys.add(key);
+      mark(a);
       if (await imageOk(a)) out.push(a);
       else console.warn(`image check failed: ${a.id} ${a.thumbnailUrl ?? a.imageUrl}`);
     }
@@ -69,7 +78,6 @@ for (const [index, spec] of ARTISTS.entries()) {
   console.log(`${spec.name}: ${works.length}`);
 }
 
-const file = fileURLToPath(new URL('./catalog.json', import.meta.url));
 await writeFile(file, JSON.stringify({ generatedAt: new Date().toISOString(), artists }, null, 2) + '\n');
 
 console.log('\nartist            total  aic  cma  met');
