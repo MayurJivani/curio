@@ -233,6 +233,9 @@ export function ranking(counts: number[]): number[] {
     .sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3).map(([, i]) => i);
 }
 
+// Final places by cash; equal cash shares a place (Modern Art has no tie-break).
+export const places = (cash: number[]) => cash.map(c => 1 + cash.filter(x => x > c).length);
+
 function endRound(g: Game, lastSeat: number, endedBy: number | null) {
   const counts = ARTISTS.map((_, i) => countOf(g, i));
   const rank = ranking(counts);

@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ARTISTS, type Purchase } from '../shared/engine';
+import { ARTISTS, places, type Purchase } from '../shared/engine';
 import { navigate } from './App';
 import { ARTIST_META, Painting } from './art';
 import { act } from './net';
@@ -94,6 +94,8 @@ export function FinalResults({ ctx }: { ctx: Ctx }) {
   const { g, names, s } = ctx;
   const order = g.players.map((_, i) => i).sort((a, b) => g.players[b].cash - g.players[a].cash);
   const winner = order[0];
+  const place = places(g.players.map(p => p.cash));
+  const winners = order.filter(i => place[i] === 1);
   const values = g.markers.map(m => m.reduce((x, y) => x + y, 0));
   const topArtist = values.indexOf(Math.max(...values));
   const paid = g.ledger.filter(l => l.paid > 0 || (l.soldFor ?? 0) > 0);
@@ -117,17 +119,17 @@ export function FinalResults({ ctx }: { ctx: Ctx }) {
         <button className="btn" onClick={() => navigate('/')}>Leave the auction house</button>
       </div>
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease }} className="py-12 text-center">
-        <p className="serif text-lg italic text-charcoal">After four rounds, the richest museum is</p>
-        <div className="mt-6 flex justify-center"><Paddle museum={ctx.museumOf(winner)} size={64} raised /></div>
-        <h1 className="display mt-4 text-[clamp(3rem,9vw,7rem)]">{names[winner]}</h1>
-        <p className="serif text-xl italic">{MUSEUMS[ctx.museumOf(winner)].name}</p>
+        <p className="serif text-lg italic text-charcoal">After four rounds, {winners.length > 1 ? 'the richest museums share the win' : 'the richest museum is'}</p>
+        <div className="mt-6 flex justify-center gap-3">{winners.map(i => <Paddle key={i} museum={ctx.museumOf(i)} size={64} raised />)}</div>
+        <h1 className="display mt-4 text-[clamp(3rem,9vw,7rem)] text-balance">{winners.map(i => names[i]).join(' & ')}</h1>
+        <p className="serif text-xl italic">{winners.map(i => MUSEUMS[ctx.museumOf(i)].name).join(' & ')}</p>
         <Money value={g.players[winner].cash} className="mt-4 block text-4xl font-semibold" />
       </motion.div>
 
       <motion.ol variants={stagger} initial="hidden" animate="show" className="divide-y hair border-y border-ink">
-        {order.map((i, place) => (
+        {order.map(i => (
           <motion.li key={i} variants={item} className="grid grid-cols-[2.5rem_auto_1fr_auto] items-center gap-4 py-4">
-            <span className="num text-lg text-dust">{place + 1}</span>
+            <span className="num text-lg text-dust">{place[i]}</span>
             <Paddle museum={ctx.museumOf(i)} size={24} />
             <div className="min-w-0">
               <p className="font-semibold">{names[i]}</p>

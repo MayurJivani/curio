@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, buildDeck, newGame, ranking, view, waitingOn, RuleError, type Action, type AuctionType, type Card, type Game } from './engine';
+import { apply, buildDeck, newGame, places, ranking, view, waitingOn, RuleError, type Action, type AuctionType, type Card, type Game } from './engine';
 
 let uid = 0;
 const c = (artist: number, type: AuctionType): Card => ({ id: `t${uid++}`, artist, type });
@@ -236,6 +236,10 @@ describe('round end and market', () => {
   it('popularity ties break by fixed artist order and only top three score', () => {
     expect(ranking([2, 3, 3, 1, 3])).toEqual([1, 2, 4]);
     expect(ranking([5, 0, 0, 0, 0])).toEqual([0]);
+  });
+  it('equal final cash shares a place', () => {
+    expect(places([120, 150, 150, 90])).toEqual([3, 1, 1, 4]);
+    expect(places([100, 100, 100])).toEqual([1, 1, 1]);
   });
   it('values accumulate only while an artist stays in the top three', () => {
     const g = newGame([0, 1, 2].map(i => ({ id: `${i}`, name: `${i}` })), 3);
