@@ -138,6 +138,16 @@ export class Rooms {
     this.save(r);
   }
 
+  // A dealer who closed the tab in the lobby would hold a chair forever; the host can clear it.
+  remove(r: Room, by: Member, id: string) {
+    if (r.host !== by.id) throw new RuleError('Only the host can clear a chair');
+    if (r.game) throw new RuleError('Seats are fixed once the sale starts');
+    const m = r.members.find(x => x.id === id);
+    if (!m || m === by) throw new RuleError('No such dealer');
+    if (m.connected) throw new RuleError('Only an away dealer can be cleared');
+    this.leave(r, m);
+  }
+
   setHost(r: Room, by: Member, to: string) {
     if (r.host !== by.id) throw new RuleError('Only the host can hand over the gavel');
     if (!r.members.some(m => m.id === to)) throw new RuleError('No such dealer');

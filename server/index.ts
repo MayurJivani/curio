@@ -147,6 +147,7 @@ io.on('connection', (socket: Socket) => {
   });
   handle('museum', async ({ museum }) => { const { r, m } = mine(); rooms.setMuseum(r, m, museum); await broadcast(r); return {}; });
   handle('host', async ({ to }) => { const { r, m } = mine(); rooms.setHost(r, m, to); await broadcast(r); return {}; });
+  handle('remove', async ({ id }) => { const { r, m } = mine(); rooms.remove(r, m, id); await broadcast(r); return {}; });
   handle('start', async () => { const { r, m } = mine(); rooms.start(r, m); await broadcast(r); return {}; });
   handle('leave', async () => {
     const { r, m } = mine();

@@ -33,6 +33,22 @@ describe('rooms security', () => {
     expect(() => rooms.create('\u200b\u200b', 0)).toThrow('Enter a name');
   });
 
+  it('lets only the host clear an away dealer, and only in the lobby', () => {
+    const { r, m: host } = rooms.create('Ada', 0);
+    const bea = rooms.join(r.code, 'Bea', 1);
+    const cy = rooms.join(r.code, 'Cy', 2);
+    expect(() => rooms.remove(r, bea, cy.id)).toThrow('Only the host');
+    expect(() => rooms.remove(r, host, cy.id)).toThrow('away');
+    expect(() => rooms.remove(r, host, host.id)).toThrow('No such dealer');
+    cy.connected = false;
+    rooms.remove(r, host, cy.id);
+    expect(r.members.map(m => m.name)).toEqual(['Ada', 'Bea']);
+    rooms.join(r.code, 'Cy', 2);
+    rooms.start(r, host);
+    r.members[1].connected = false;
+    expect(() => rooms.remove(r, host, bea.id)).toThrow('fixed');
+  });
+
   it('evicts an abandoned room instead of refusing when the house is full', () => {
     const all = Array.from({ length: 500 }, () => rooms.create('Ada', 0).r);
     expect(() => rooms.create('Bea', 0)).toThrow('full');

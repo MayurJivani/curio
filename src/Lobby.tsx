@@ -71,7 +71,9 @@ export function Lobby({ s }: { s: Snapshot }) {
                   </div>
                   {!m.connected && <span className="text-xs text-dust">away</span>}
                   {room.host === m.id ? <span className="flex items-center gap-1 text-sm"><Icon name="gavel" size={16} />Host</span>
-                    : isHost && <button className="btn btn-ghost min-h-9 px-2 text-sm" onClick={() => run('host', { to: m.id })}>Hand over gavel</button>}
+                    : isHost && (m.connected
+                      ? <button className="btn btn-ghost min-h-9 px-2 text-sm" onClick={() => run('host', { to: m.id })}>Hand over gavel</button>
+                      : <button className="btn btn-ghost min-h-9 px-2 text-sm" aria-label={`Clear ${m.name}'s chair`} onClick={() => run('remove', { id: m.id })}>Clear chair</button>)}
                 </motion.li>
               ))}
             </AnimatePresence>
