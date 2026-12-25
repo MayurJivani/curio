@@ -18,7 +18,7 @@ Curio is an auction house printed on paper. The table is a catalogue spread, eve
 | `gallery` | `#faf7f0` | Mats, inputs, raised surfaces |
 | `paper` | `#e8e1d2` | Quiet fills, hand tray, empty walls |
 | `stone` | `#cfc6b4` | Empty pips, skeletons, dashed placeholders |
-| `dust` | `#8f8676` | Secondary text |
+| `dust` | `#6b6355` | Secondary text (4.5:1 on ivory and paper) |
 | `charcoal` | `#3a362f` | Body text on ivory |
 | `ink` | `#16140f` | Headings, rules, primary buttons |
 | `vermilion` / `-deep` | `#d63a1c` / `#a92a12` | Auction activity, primary action, urgency, errors |

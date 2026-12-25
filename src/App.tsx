@@ -57,7 +57,7 @@ function Room({ code, table }: { code: string; table: boolean }) {
     return () => { live = false; unbind(); };
   }, [code, table]);
 
-  if (status === 'missing') return <Notice title="No sale by that code" body="The room may have closed, or the code is mistyped." />;
+  if (status === 'missing') return <Notice title="No sale by that code" body="The room may have closed, or the code is mistyped." action={<button className="btn" onClick={() => navigate('/')}>Back to the entrance</button>} />;
   if (!s || status === 'binding') return <Notice title="Opening the doors…" />;
   if (status === 'guest' && !s.me) {
     if (s.game) return <Notice title="This sale is under way" body="Seats are taken. You can still watch the table." action={<button className="btn" onClick={() => navigate(`/r/${code}/table`)}>Watch the table</button>} />;

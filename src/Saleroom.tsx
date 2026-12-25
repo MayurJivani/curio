@@ -152,7 +152,7 @@ function Players({ ctx }: { ctx: Ctx }) {
         const active = s.waiting.includes(i);
         return (
           <motion.li layout key={p.id}
-            className={`flex min-w-[9.5rem] items-center gap-3 px-2 py-2 lg:min-w-0 lg:flex-col lg:items-stretch lg:px-4 lg:py-4 ${active ? 'bg-gallery' : ''}`}>
+            className={`flex min-w-[9.5rem] shrink-0 flex-col px-2 py-2 lg:min-w-0 lg:shrink lg:px-4 lg:py-4 ${active ? 'bg-gallery' : ''}`}>
             <div className="flex items-center gap-3">
               <Paddle museum={ctx.museumOf(i)} size={26} raised={high === i} dim={!s.room.members.find(m => m.id === p.id)?.connected} />
               <div className="min-w-0 flex-1">
@@ -161,7 +161,7 @@ function Players({ ctx }: { ctx: Ctx }) {
               </div>
               <span className="num hidden text-xs text-dust lg:inline" title="Paintings in hand">{p.handCount} in hand</span>
             </div>
-            <p className={`text-xs lg:ml-[38px] ${active ? 'text-vermilion' : 'text-dust'}`} aria-live="polite">{statusOf(ctx, i) || '\u00a0'}</p>
+            <p className={`ml-[38px] whitespace-nowrap text-xs ${active ? 'text-vermilion' : 'text-dust'}`} aria-live="polite">{statusOf(ctx, i) || '\u00a0'}</p>
             {p.owned.length > 0 && (
               <div className="hidden flex-wrap gap-1 lg:ml-[38px] lg:flex">
                 {p.owned.map(c => (
