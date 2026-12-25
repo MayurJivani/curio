@@ -1,11 +1,12 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useCatalog } from './art';
 import { Landing, MuseumPicker } from './Landing';
 import { Lobby } from './Lobby';
 import { bind, forget, remember, saved, send, unbind, useSnapshot } from './net';
-import { Saleroom } from './Saleroom';
 import { ClubLabel, Icon, Wordmark } from './ui';
+
+const Saleroom = lazy(() => import('./Saleroom').then(m => ({ default: m.Saleroom })));
 
 const subs = new Set<() => void>();
 export function navigate(to: string) {
@@ -62,7 +63,7 @@ function Room({ code, table }: { code: string; table: boolean }) {
     if (s.game) return <Notice title="This sale is under way" body="Seats are taken. You can still watch the table." action={<button className="btn" onClick={() => navigate(`/r/${code}/table`)}>Watch the table</button>} />;
     return <JoinHere code={code} taken={s.room.members.map(m => m.museum)} onJoined={() => setStatus('ok')} error={error} setError={setError} />;
   }
-  return s.game ? <Saleroom s={s} /> : <Lobby s={s} />;
+  return s.game ? <Suspense fallback={<Notice title="Opening the doors…" />}><Saleroom s={s} /></Suspense> : <Lobby s={s} />;
 }
 
 function JoinHere({ code, taken, onJoined, error, setError }: { code: string; taken: number[]; onJoined: () => void; error: string; setError: (e: string) => void }) {

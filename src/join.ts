@@ -1,5 +1,6 @@
 // Join by sound (Knock) and by QR. See src/vendor/knock/README.md for the vendored modem.
-import { broadcast, listen } from './vendor/knock';
+// The modem loads on first use: most visitors never announce or listen.
+const knock = () => import('./vendor/knock');
 
 // Eight tones from 18kHz, above almost everyone's hearing. Firefox resamples the mic to 32kHz and cannot hear it.
 const CONFIG = { baseHz: 18000, spacingHz: 125, syncHz: 19125, symbolMs: 30, syncSymbols: 3 };
@@ -9,12 +10,12 @@ const VOLUME = 0.2;
 export const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 
 export async function announceRoom(code: string) {
-  const tx = await broadcast(code.toUpperCase(), { ...CONFIG, volume: VOLUME });
+  const tx = await (await knock()).broadcast(code.toUpperCase(), { ...CONFIG, volume: VOLUME });
   return { stop: () => tx.stop() };
 }
 
 export async function listenForRoom(onCode: (code: string) => void) {
-  const rx = await listen(bytes => {
+  const rx = await (await knock()).listen(bytes => {
     // Anyone with a speaker can transmit and the CRC is not a signature: shape-check first.
     const text = new TextDecoder().decode(bytes).trim().toUpperCase();
     if (CODE.test(text)) onCode(text);
