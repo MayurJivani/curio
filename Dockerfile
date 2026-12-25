@@ -1,11 +1,11 @@
-FROM node:20-slim AS build
+FROM node:26-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev
 COPY . .
 RUN npx vitest run && npx vite build
 
-FROM node:20-slim
+FROM node:26-slim
 WORKDIR /app
 ENV NODE_ENV=production PORT=4431 DATA_DIR=/data
 COPY package.json package-lock.json ./

@@ -34,7 +34,7 @@ Every card is a real public-domain painting from the open-access collections of 
 
 ## Running it locally
 
-Node 20+.
+Node 22.12+ (the Docker image uses Node 26 LTS).
 
 ```sh
 npm install
