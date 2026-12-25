@@ -1,7 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { RuleError, type Action } from '../shared/engine.ts';
@@ -20,6 +20,15 @@ const rooms = new Rooms(DATA, catalog);
 
 const app = express();
 app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.set({
+    // blob: in script-src is for Knock's AudioWorklet module; data: covers the favicon, paper grain and inlined fonts.
+    'content-security-policy': "default-src 'self'; script-src 'self' blob:; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+  });
+  next();
+});
 app.use(clubRoutes({ publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${PORT}`, clubUrl: process.env.CLUB_URL || undefined }));
 app.get('/health', (_req, res) => { res.json({ ok: true, rooms: rooms.rooms.size }); });
 app.get('/api/catalog', (_req, res) => {
@@ -46,7 +55,10 @@ app.get('/img/:id/:size', async (req, res) => {
 const dist = join(root, 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist, { index: false, maxAge: '1h' }));
-  app.get(/^\/(?!api|img|socket\.io).*/, (_req, res) => { res.sendFile(join(dist, 'index.html')); });
+  app.get(/^\/(?!api|img|socket\.io).*/, (req, res, next) => {
+    if (extname(req.path)) return next(); // a missing file stays a 404, not index.html
+    res.sendFile(join(dist, 'index.html'));
+  });
 }
 
 const http = createServer(app);
@@ -68,6 +80,12 @@ type Ack = (res: { ok: true; [k: string]: unknown } | { ok: false; error: string
 
 io.on('connection', (socket: Socket) => {
   let budget = 30;
+  let misses = 0;
+  // shortcut: counted per socket, so a reconnect resets it; key on the client IP if guessing shows up in logs.
+  const find = (code: unknown) => {
+    if (misses >= 10) throw new RuleError('Too many wrong room codes. Reload the page to try again.');
+    try { return rooms.get(code as string); } catch (e) { misses++; throw e; }
+  };
   const refill = setInterval(() => (budget = Math.min(30, budget + 10)), 1000);
 
   const bind = (r: Room, member: string | null) => {
@@ -107,6 +125,7 @@ io.on('connection', (socket: Socket) => {
     return { code: r.code, id: m.id, token: m.token };
   });
   handle('join', async ({ code, name, museum }) => {
+    find(code);
     const m = rooms.join(code, name, museum);
     const r = rooms.get(code);
     bind(r, m.id);
@@ -114,13 +133,14 @@ io.on('connection', (socket: Socket) => {
     return { code: r.code, id: m.id, token: m.token };
   });
   handle('resume', async ({ code, id, token }) => {
+    find(code);
     const { r, m } = rooms.auth(code, id, token);
     bind(r, m.id);
     await broadcast(r);
     return { code: r.code, id: m.id };
   });
   handle('watch', async ({ code }) => {
-    const r = rooms.get(code);
+    const r = find(code);
     bind(r, null);
     socket.emit('state', rooms.snapshot(r, null));
     return { code: r.code };

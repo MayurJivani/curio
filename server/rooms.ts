@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { apply, newGame, shuffle, timeLimit, view, waitingOn, CARDS_PER_ARTIST, RuleError, type Action, type Game } from '../shared/engine.ts';
@@ -64,6 +64,7 @@ export class Rooms {
   }
 
   create(name: string, museum: number) {
+    if (this.rooms.size >= MAX_ROOMS) this.evictIdle();
     if (this.rooms.size >= MAX_ROOMS) throw new RuleError('The auction house is full. Try again later.');
     let code = '';
     do code = Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
@@ -80,6 +81,15 @@ export class Rooms {
     }
   }
 
+  // A full house drops the stalest room nobody is connected to, so a script cannot fill it for a day.
+  private evictIdle() {
+    const idle = [...this.rooms.values()].filter(r => !r.members.some(m => m.connected)).sort((a, b) => a.touched - b.touched)[0];
+    if (!idle) return;
+    this.rooms.delete(idle.code);
+    this.dirty.delete(idle.code);
+    rmSync(join(this.dir, `${idle.code}.json`), { force: true });
+  }
+
   get(code: string) {
     const r = this.rooms.get(String(code).toUpperCase());
     if (!r) throw new RuleError('No sale with that room code');
@@ -90,7 +100,7 @@ export class Rooms {
     const r = this.get(code);
     if (r.game) throw new RuleError('This sale has already started');
     if (r.members.length >= 5) throw new RuleError('This sale is full (5 dealers)');
-    const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 18);
+    const clean = String(name ?? '').replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
     if (!clean) throw new RuleError('Enter a name for your museum');
     if (r.members.some(m => m.name.toLowerCase() === clean.toLowerCase())) throw new RuleError('That name is taken in this room');
     const taken = new Set(r.members.map(m => m.museum));
@@ -104,14 +114,18 @@ export class Rooms {
 
   auth(code: string, id: string, token: string) {
     const r = this.get(code);
-    const m = r.members.find(x => x.id === id && x.token === token);
+    const given = Buffer.from(String(token ?? ''));
+    const m = r.members.find(x => {
+      const want = Buffer.from(x.token);
+      return x.id === id && want.length === given.length && timingSafeEqual(want, given);
+    });
     if (!m) throw new RuleError('This seat belongs to someone else');
     return { r, m };
   }
 
   setMuseum(r: Room, m: Member, museum: number) {
     if (r.game) throw new RuleError('Museums are fixed once the sale starts');
-    if (!(museum >= 0 && museum < MUSEUMS) || r.members.some(x => x !== m && x.museum === museum)) throw new RuleError('That museum is taken');
+    if (!(Number.isInteger(museum) && museum >= 0 && museum < MUSEUMS) || r.members.some(x => x !== m && x.museum === museum)) throw new RuleError('That museum is taken');
     m.museum = museum;
     this.save(r);
   }
