@@ -49,6 +49,22 @@ describe('rooms security', () => {
     expect(() => rooms.remove(r, host, bea.id)).toThrow('fixed');
   });
 
+  it('lets only the host call another sale, and only once the last one is over', () => {
+    const { r, m: host } = rooms.create('Ada', 0);
+    const bea = rooms.join(r.code, 'Bea', 1);
+    rooms.join(r.code, 'Cy', 2);
+    expect(() => rooms.rematch(r, host)).toThrow('still running');
+    rooms.start(r, host);
+    expect(() => rooms.rematch(r, host)).toThrow('still running');
+    r.game!.phase = { kind: 'over' };
+    expect(() => rooms.rematch(r, bea)).toThrow('Only the host');
+    rooms.rematch(r, host);
+    expect(r.game).toBeNull();
+    expect(r.members).toHaveLength(3);
+    rooms.start(r, host);
+    expect(r.game!.round).toBe(1);
+  });
+
   it('evicts an abandoned room instead of refusing when the house is full', () => {
     const all = Array.from({ length: 500 }, () => rooms.create('Ada', 0).r);
     expect(() => rooms.create('Bea', 0)).toThrow('full');

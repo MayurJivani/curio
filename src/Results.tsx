@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { ARTISTS, places, type Purchase } from '../shared/engine';
 import { navigate } from './App';
 import { ARTIST_META, Painting } from './art';
-import { act } from './net';
+import { act, send } from './net';
 import type { Ctx } from './Saleroom';
 import { Icon, Money, money, MUSEUMS, Paddle, ROMAN, Wordmark } from './ui';
 
@@ -116,7 +116,10 @@ export function FinalResults({ ctx }: { ctx: Ctx }) {
     <Shell label="Final results">
       <div className="flex items-center justify-between border-b border-ink pb-3">
         <Wordmark className="text-2xl" />
-        <button className="btn" onClick={() => navigate('/')}>Leave the auction house</button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {s.room.host === s.me && <button className="btn btn-red" onClick={() => void send('rematch')}>Another sale</button>}
+          <button className="btn" onClick={() => navigate('/')}>Leave the auction house</button>
+        </div>
       </div>
       <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, ease }} className="py-12 text-center">
         <p className="serif text-lg italic text-charcoal">After four rounds, {winners.length > 1 ? 'the richest museums share the win' : 'the richest museum is'}</p>

@@ -177,6 +177,14 @@ export class Rooms {
     this.save(r);
   }
 
+  // Same dealers, fresh sale: back to the lobby so seats and museums can change first.
+  rematch(r: Room, by: Member) {
+    if (r.host !== by.id) throw new RuleError('Only the host can call another sale');
+    if (r.game?.phase.kind !== 'over') throw new RuleError('The sale is still running');
+    Object.assign(r, { game: null, art: {}, deadline: null, nonces: {} });
+    this.save(r);
+  }
+
   private assignArt(seed: number) {
     const art: Record<string, string> = {};
     const all = [...this.catalog.artists.flatMap(a => a.works)];

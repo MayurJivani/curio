@@ -30,6 +30,7 @@ Every card is a real public-domain painting from the open-access collections of 
 - Open `/r/CODE/table` on a laptop or TV for a shared display with no private information.
 - Five auction types: open, once around, hidden (sealed bids), fixed price and double.
 - A round ends when the fifth painting by one artist comes up. Market values add up across rounds.
+- After the final results the host can call another sale with the same dealers. In the lobby the host can clear the chair of a dealer who went away.
 - Full rules are on the landing page and in the game (Rules).
 
 ## Running it locally
