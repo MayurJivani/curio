@@ -98,6 +98,18 @@ try {
   // One pass: every seat does at most one thing it is allowed to do.
   const step = async (p: Page, view: string): Promise<boolean> => {
     const tag = async (n: string) => { await shot(p, `${n}-${view}`); };
+    // painter names on hand cards must show in full, never clipped or ellipsised
+    const clipped = await p.getByRole('list', { name: 'Paintings in your hand' }).locator('button span.font-semibold')
+      .evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+    if (clipped.length && !seen.has(`clip-${view}`)) { seen.add(`clip-${view}`); overflow.push(`${view}: painter name clipped: ${clipped[0]}`); }
+    // every control in the lot column must be on top at its centre, not hidden under the hand or a banner
+    const covered = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('section button')].filter(b => {
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !top || !(b === top || b.contains(top));
+    }).map(b => b.textContent?.trim() || b.getAttribute('aria-label')));
+    if (covered.length && !seen.has(`cover-${view}`)) { seen.add(`cover-${view}`); await p.screenshot({ path: `${SHOTS}/96-covered-${view}.png` }); overflow.push(`${view}: covered ${covered.join(', ')}`); }
     if (await has(p, /^Open round/)) { await tag('20-round-results'); await click(p, view, /^Open round/); return true; }
     if (await has(p, 'See the table')) { await tag('20-round-results'); await click(p, view, 'See the table'); return true; }
     if (await p.getByText('Your lot. Choose a painting to offer.').isVisible()) {
@@ -153,6 +165,14 @@ try {
     }
     if (moves === 6) for (const [p, view] of seats) await shot(p, `30-midgame-${view}`);
     if (moves === 6) await shot(tv, '30-midgame-tv');
+    if (moves >= 12 && !seen.has('hurried')) {
+      // let the clock run down once: the last-ten-seconds warning must show to whoever is on the hook
+      seen.add('hurried');
+      const warn = (p: Page) => p.getByRole('status').filter({ hasText: /now|Going/ });
+      await Promise.any(seats.map(([p]) => warn(p).waitFor({ timeout: 90_000 })));
+      await host.waitForTimeout(5200); // into the red last five seconds
+      for (const [p, view] of seats) await shot(p, `17-hurry-${view}`);
+    }
     idle = acted ? 0 : idle + 1;
     if (idle > 60) {
       for (const [p, view] of seats) await p.screenshot({ path: `${SHOTS}/99-stuck-${view}.png` });

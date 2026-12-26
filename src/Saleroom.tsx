@@ -6,7 +6,7 @@ import { act, useConnected, type Snapshot } from './net';
 import { ArtInfo, Market, Museums, RulesBody, Sheet } from './Panels';
 import { FinalResults, RoundResults } from './Results';
 import { play, toggleSound, useSound } from './sound';
-import { Clock, Icon, Money, money, Paddle, ROMAN, Wordmark } from './ui';
+import { Clock, Icon, Money, money, Paddle, ROMAN, useCountdown, Wordmark } from './ui';
 
 const spring = { type: 'spring', stiffness: 380, damping: 30 } as const;
 type Panel = 'market' | 'museums' | 'rules' | 'log' | null;
@@ -39,7 +39,8 @@ export function Saleroom({ s }: { s: Snapshot }) {
           <aside className="border-b hair lg:overflow-hidden lg:border-b-0 lg:border-r">
             <Players ctx={ctx} />
           </aside>
-          <section className="flex min-h-0 min-w-0 flex-col">
+          <section className="relative flex min-h-0 min-w-0 flex-col">
+            <Hurry ctx={ctx} />
             <Lot ctx={ctx} onInfo={setInfo} />
           </section>
           <aside className="hidden border-l hair min-[1440px]:flex min-[1440px]:min-h-0 min-[1440px]:flex-col">
@@ -113,6 +114,51 @@ function TopBar({ ctx, onPanel, sound }: { ctx: Ctx; onPanel: (p: Panel) => void
         </button>
       </div>
     </header>
+  );
+}
+
+// Last ten seconds: tell the player what the clock will do for them, tick, and buzz the phone.
+function hurryText(ctx: Ctx, left: number): string | null {
+  const { g, seat, s } = ctx;
+  const ph = g.phase;
+  const mine = seat !== null && s.waiting.includes(seat);
+  if (ph.kind === 'auction' && ph.auction.type === 'open') {
+    const a = ph.auction;
+    const going = left <= 5 ? 'Going twice' : 'Going once';
+    if (!a.high) return `${going}… no bids yet. Open with anything.`;
+    if (a.high.seat === seat) return `${going}… it is yours unless someone outbids you.`;
+    return `${going}… to ${ctx.names[a.high.seat]} for ${money(a.high.amount)}. Bid now or lose it.`;
+  }
+  if (!mine) return null;
+  if (ph.kind === 'play') return 'Pick a lot now, or the house picks one for you.';
+  if (ph.kind === 'double') return 'Add a matching painting now, or you decline.';
+  if (ph.kind !== 'auction') return null;
+  const a = ph.auction;
+  if (a.type === 'hidden') return 'Seal your bid now. An empty envelope counts as $0.';
+  if (a.type === 'fixed' && a.price === null) return `Set a price now, or it is set to ${money(10)}.`;
+  return 'Decide now, or you pass.';
+}
+
+function Hurry({ ctx }: { ctx: Ctx }) {
+  const left = useCountdown(ctx.s.room.deadline, ctx.s.skew);
+  const text = left !== null && left > 0 && left <= 10 ? hurryText(ctx, left) : null;
+  const tick = text ? left : null;
+  useEffect(() => {
+    if (tick === null) return;
+    if (tick <= 5) play('tick');
+    // Chrome blocks vibrate before the first tap and logs an error, so only buzz a seated player who has tapped
+    if ((tick === 10 || tick === 5) && ctx.seat !== null && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(tick === 5 ? [80, 60, 80] : 120);
+  }, [tick]);
+  return (
+    <AnimatePresence>
+      {text && (
+        <motion.div key="hurry" initial={{ y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} role="status"
+          className={`pointer-events-none absolute inset-x-2 top-2 z-30 flex items-center gap-3 border px-3 py-2 text-sm font-semibold shadow-[var(--shadow-lift)] sm:inset-x-8 ${left! <= 5 ? 'border-vermilion-deep bg-vermilion text-gallery' : 'border-ink bg-gallery'}`}>
+          <motion.span key={left} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className="num w-8 shrink-0 text-center text-2xl leading-none" aria-hidden>{left}</motion.span>
+          <span>{text}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -410,10 +456,11 @@ function Hand({ ctx, onInfo }: { ctx: Ctx; onInfo: (c: Card) => void }) {
                   whileHover={{ y: -10, rotate: i % 2 ? 0.8 : -0.8 }} whileTap={{ scale: 0.97 }}
                   animate={{ y: picked ? -12 : 0, scale: picked ? 1.04 : 1, opacity: (myPlay || myDouble) && !ok ? 0.45 : 1 }}
                   aria-pressed={picked} aria-label={`${ARTISTS[c.artist]}, ${AUCTION_NAMES[c.type]}: ${work(ctx.s.room.art[c.id])?.title ?? ''}`}
-                  className={`flex ${myPlay || myDouble ? 'w-[5.75rem]' : 'w-[3.75rem]'} flex-col bg-gallery text-left shadow-[var(--shadow-hang)] outline outline-1 transition-[width] sm:w-[7.5rem] lg:w-[8.75rem] lg:[@media(max-height:860px)]:w-[6.25rem] ${picked ? 'outline-2 outline-vermilion' : 'outline-ink/70'}`}>
-                  <div className="p-1.5"><Painting id={ctx.s.room.art[c.id]} fit="cover" className="aspect-[4/5] w-full" /></div>
+                  className={`flex w-[5.75rem] flex-col bg-gallery text-left shadow-[var(--shadow-hang)] outline outline-1 transition-[width] sm:w-[7.5rem] lg:w-[8.75rem] lg:[@media(max-height:860px)]:w-[6.25rem] ${picked ? 'outline-2 outline-vermilion' : 'outline-ink/70'}`}>
+                  <div className="p-1.5"><Painting id={ctx.s.room.art[c.id]} fit="cover" className="aspect-square w-full sm:aspect-[4/5]" /></div>
                   <div className="flex items-center justify-between gap-1 border-t hair px-2 py-1.5" style={{ boxShadow: `inset 0 3px 0 ${ARTIST_META[c.artist].hex}` }}>
-                    <span className="truncate text-[0.72rem] font-semibold"><span className="sm:hidden">{ARTISTS[c.artist].split(' ')[0]}</span><span className="hidden sm:inline">{ARTISTS[c.artist]}</span></span>
+                    {/* full name, wrapping to two lines on narrow cards instead of cutting off */}
+                    <span className="min-h-[2.5em] min-w-0 text-[0.72rem] font-semibold leading-tight">{ARTISTS[c.artist]}</span>
                     <span title={AUCTION_NAMES[c.type]}><Icon name={c.type} size={16} /></span>
                   </div>
                 </motion.button>
