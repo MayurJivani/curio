@@ -149,9 +149,9 @@ export function ArtInfo({ card, art, onClose }: { card: Card; art: Record<string
   const w = work(art[card.id]);
   return (
     <Sheet title="Catalogue entry" onClose={onClose} wide>
-      <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="hung self-start justify-self-center"><Painting id={w?.id} size="full" maxHeight="72vh" /></div>
-        <div className="flex flex-col gap-5">
+      <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-8">
+        <div className="hung self-start justify-self-center"><Painting id={w?.id} size="full" maxHeight="min(72vh, max(160px, 100dvh - 560px))" /></div>
+        <div className="flex flex-col gap-3 md:gap-5">
           <div>
             <p className="text-sm text-charcoal">In Curio, hung as</p>
             <p className="serif flex items-center gap-2 text-2xl"><span className="h-3 w-3" style={{ background: ARTIST_META[card.artist].color }} />{ARTISTS[card.artist]}</p>
@@ -159,12 +159,12 @@ export function ArtInfo({ card, art, onClose }: { card: Card; art: Record<string
             <p className="mt-2 text-xs text-dust">{ARTIST_META[card.artist].name} is an invented artist. The painting below is real and belongs to the person who made it.</p>
           </div>
           {w ? (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 border-t border-ink pt-4 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 border-t border-ink pt-3 text-sm md:gap-y-2 md:pt-4">
               <dt className="text-dust">Title</dt><dd className="serif italic">{w.title}</dd>
               <dt className="text-dust">Artist</dt><dd className="font-semibold">{w.artist}</dd>
               {w.date && <><dt className="text-dust">Date</dt><dd>{w.date}</dd></>}
               {w.medium && <><dt className="text-dust">Medium</dt><dd>{w.medium}</dd></>}
-              {w.department && <><dt className="text-dust">Department</dt><dd>{w.department}</dd></>}
+              {w.department && <><dt className="hidden text-dust md:block">Department</dt><dd className="hidden md:block">{w.department}</dd></>}
               <dt className="text-dust">Collection</dt><dd>{PROVIDERS[w.provider]}</dd>
               <dt className="text-dust">Rights</dt><dd>{w.license}</dd>
               <dt className="text-dust">Record</dt><dd><a className="underline" href={w.sourceUrl} target="_blank" rel="noreferrer">View at the museum</a></dd>

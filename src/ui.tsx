@@ -84,7 +84,7 @@ export function Clock({ deadline, skew, total }: { deadline: number | null; skew
   const urgent = left <= 5;
   return (
     <div className="flex items-center gap-2" role="timer" aria-label={`${left} seconds left`}>
-      <div className="h-[3px] w-24 bg-stone/60">
+      <div className="h-[3px] w-10 bg-stone/60 sm:w-24">
         <div className="timer-bar h-full transition-transform duration-300 ease-linear"
           style={{ transform: `scaleX(${Math.min(1, left / total)})`, background: urgent ? 'var(--color-vermilion)' : 'var(--color-ink)' }} />
       </div>

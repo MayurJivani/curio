@@ -35,7 +35,20 @@ const shot = async (p: Page, name: string) => {
   await p.screenshot({ path: `${SHOTS}/${name}.png` });
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (over > 1) overflow.push(`${name}: ${over}px wider than the screen`);
+  // the landing page is a long read; the lobby and the game must fit
+  if (/^[0-4]\d-/.test(name) && !name.startsWith('01-')) for (const s of await scrollers(p)) overflow.push(`${name}: scrolls ${s}`);
 };
+// In the game nothing may scroll vertically: not the page, not a panel. Only the hand strip pans sideways.
+const scrollers = (p: Page) => p.evaluate(() => {
+  const out: string[] = [];
+  const doc = document.scrollingElement!;
+  if (doc.scrollHeight > innerHeight + 1) out.push(`page by ${doc.scrollHeight - innerHeight}px`);
+  for (const el of document.querySelectorAll<HTMLElement>('*')) {
+    const st = getComputedStyle(el);
+    if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 1) out.push(`<${el.tagName.toLowerCase()} ${el.getAttribute('aria-label') ?? el.className.slice(0, 40)}> by ${el.scrollHeight - el.clientHeight}px`);
+  }
+  return out;
+});
 const overflow: string[] = [];
 const visible = (p: Page, name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' }).first();
 // Real clicks catch layout bugs (a nav or tray covering a control); log the blocker and carry on.
@@ -135,6 +148,8 @@ try {
       if (await step(p, view)) { acted = true; moves++; await p.waitForTimeout(150); }
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 1 && !seen.has(`wide-${view}`)) { seen.add(`wide-${view}`); await p.screenshot({ path: `${SHOTS}/98-wide-${view}.png` }); overflow.push(`${view} move ${moves}: ${over}px wider than the screen`); }
+      const tall = await scrollers(p);
+      if (tall.length && !seen.has(`tall-${view}`)) { seen.add(`tall-${view}`); await p.screenshot({ path: `${SHOTS}/97-tall-${view}.png` }); overflow.push(`${view} move ${moves}: scrolls ${tall.join(', ')}`); }
     }
     if (moves === 6) for (const [p, view] of seats) await shot(p, `30-midgame-${view}`);
     if (moves === 6) await shot(tv, '30-midgame-tv');

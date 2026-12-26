@@ -31,25 +31,25 @@ export function Saleroom({ s }: { s: Snapshot }) {
 
   return (
     <LayoutGroup>
-      <div className="flex min-h-dvh flex-col overflow-x-clip lg:h-dvh lg:overflow-hidden">
+      <div className="flex h-dvh flex-col overflow-hidden">
         <TopBar ctx={ctx} onPanel={setPanel} sound={sound} />
         {!connected && <div role="status" className="bg-ink px-4 py-1.5 text-center text-sm text-gallery">Reconnecting to the saleroom…</div>}
 
-        <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[260px_minmax(0,1fr)_300px]">
-          <aside className="order-1 border-b hair lg:order-none lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)] lg:grid-rows-1 min-[1440px]:grid-cols-[250px_minmax(0,1fr)_280px]">
+          <aside className="border-b hair lg:overflow-hidden lg:border-b-0 lg:border-r">
             <Players ctx={ctx} />
           </aside>
-          <section className="order-2 flex min-w-0 flex-col lg:order-none lg:min-h-0">
+          <section className="flex min-h-0 min-w-0 flex-col">
             <Lot ctx={ctx} onInfo={setInfo} />
           </section>
-          <aside className="order-4 hidden border-l hair lg:order-none lg:flex lg:min-h-0 lg:flex-col">
+          <aside className="hidden border-l hair min-[1440px]:flex min-[1440px]:min-h-0 min-[1440px]:flex-col">
             <h2 className="border-b hair px-4 py-3 text-sm font-semibold">Sale record</h2>
-            <EventLog ctx={ctx} className="flex-1 overflow-y-auto px-4 py-3" />
+            {/* newest at the bottom; older lines fall off the top, the full record opens from the header */}
+            <EventLog ctx={ctx} className="flex min-h-0 flex-1 flex-col justify-end overflow-hidden px-4 py-3" />
           </aside>
         </div>
 
         {seat !== null && <Hand ctx={ctx} onInfo={setInfo} />}
-        <MobileNav onPanel={setPanel} />
       </div>
 
       <SoldBanner sale={sale} ctx={ctx} />
@@ -75,8 +75,8 @@ function TopBar({ ctx, onPanel, sound }: { ctx: Ctx; onPanel: (p: Panel) => void
   const values = g.markers.map(m => m.reduce((a, b) => a + b, 0));
   const counts = ARTISTS.map((_, a) => g.table.filter(c => c.artist === a).length);
   return (
-    <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-ink px-4 py-2.5 sm:px-6">
-      <Wordmark className="text-2xl" />
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ink px-3 py-2 sm:gap-x-6 sm:px-6 sm:py-2.5">
+      <span className="hidden sm:block"><Wordmark className="text-2xl" /></span>
       <div className="flex items-baseline gap-2">
         <span className="display text-xl">Round {ROMAN[g.round]}</span>
         <span className="text-sm text-dust">of IV</span>
@@ -87,39 +87,32 @@ function TopBar({ ctx, onPanel, sound }: { ctx: Ctx; onPanel: (p: Panel) => void
           <span className="font-semibold">{ctx.names[auctioneer]}</span>
         </div>
       )}
-      <button onClick={() => onPanel('market')} className="order-last flex w-full items-stretch gap-px overflow-x-auto bg-stone/50 text-left" aria-label="Open the market report">
+      <button onClick={() => onPanel('market')} className="order-last grid w-full grid-cols-5 gap-px bg-stone/50 text-left" aria-label="Open the market report">
         {ARTISTS.map((name, a) => (
-          <div key={name} className="flex min-w-[7.2rem] flex-1 flex-col gap-1 bg-ivory px-2.5 py-1.5 hover:bg-gallery">
-            <span className="flex items-center gap-1.5 text-xs font-semibold"><span className="h-2 w-2" style={{ background: ARTIST_META[a].color }} />{name}</span>
-            <span className="flex items-center justify-between gap-2">
+          <div key={name} className="flex min-w-0 flex-col gap-1 bg-ivory px-1.5 py-1 hover:bg-gallery sm:px-2.5 sm:py-1.5">
+            <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold">
+              <span className="h-2 w-2 shrink-0" style={{ background: ARTIST_META[a].color }} />
+              <span className="truncate sm:hidden">{name.split(' ')[0]}</span><span className="hidden truncate sm:inline">{name}</span>
+            </span>
+            <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
               <span className="flex gap-0.5" aria-label={`${counts[a]} of 5 this round`}>
-                {Array.from({ length: 5 }, (_, i) => <span key={i} className="h-1.5 w-2.5" style={{ background: i < counts[a] ? ARTIST_META[a].color : 'var(--color-stone)' }} />)}
+                {Array.from({ length: 5 }, (_, i) => <span key={i} className="h-1.5 w-2 sm:w-2.5" style={{ background: i < counts[a] ? ARTIST_META[a].color : 'var(--color-stone)' }} />)}
               </span>
-              <span className="num text-xs">{values[a] ? money(values[a]) : '—'}</span>
+              <span className="num text-[0.68rem] sm:text-xs">{values[a] ? money(values[a]) : '—'}</span>
             </span>
           </div>
         ))}
       </button>
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
         <Clock deadline={s.room.deadline} skew={s.skew} total={timeLimit(g)} />
-        <button className="btn btn-ghost hidden min-h-10 px-2.5 lg:inline-flex" onClick={() => onPanel('museums')}><Icon name="frame" />Collections</button>
-        <button className="btn btn-ghost hidden min-h-10 px-2.5 lg:inline-flex" onClick={() => onPanel('rules')}><Icon name="book" />Rules</button>
-        <button className="btn btn-ghost min-h-10 px-2.5" onClick={toggleSound} aria-label={sound ? 'Mute sounds' : 'Turn sounds on'} aria-pressed={sound}>
+        {([['museums', 'Collections', 'frame'], ['log', 'Record', 'log'], ['rules', 'Rules', 'book']] as const).map(([p, label, icon]) => (
+          <button key={p} className="btn btn-ghost min-h-10 px-2 xl:px-2.5" onClick={() => onPanel(p)} aria-label={label}><Icon name={icon} /><span className="hidden xl:inline">{label}</span></button>
+        ))}
+        <button className="btn btn-ghost min-h-10 px-2 xl:px-2.5" onClick={toggleSound} aria-label={sound ? 'Mute sounds' : 'Turn sounds on'} aria-pressed={sound}>
           <Icon name={sound ? 'sound' : 'mute'} />
         </button>
       </div>
     </header>
-  );
-}
-
-function MobileNav({ onPanel }: { onPanel: (p: Panel) => void }) {
-  const items: [Panel, string, Parameters<typeof Icon>[0]['name']][] = [['market', 'Market', 'chart'], ['museums', 'Collections', 'frame'], ['log', 'Record', 'log'], ['rules', 'Rules', 'book']];
-  return (
-    <nav className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-ink bg-ivory pb-[env(safe-area-inset-bottom)] lg:hidden">
-      {items.map(([p, label, icon]) => (
-        <button key={label} onClick={() => onPanel(p)} className="flex flex-col items-center gap-0.5 py-2 text-[0.7rem] active:bg-paper"><Icon name={icon} />{label}</button>
-      ))}
-    </nav>
   );
 }
 
@@ -147,25 +140,25 @@ function Players({ ctx }: { ctx: Ctx }) {
   const ph = g.phase;
   const high = ph.kind === 'auction' && (ph.auction.type === 'open' || ph.auction.type === 'once') ? ph.auction.high?.seat : undefined;
   return (
-    <ul className="flex gap-1 overflow-x-auto px-3 py-2 lg:flex-col lg:gap-0 lg:divide-y lg:px-0 lg:py-0 hair">
+    <ul className="grid grid-flow-col auto-cols-fr gap-1 px-2 py-1.5 sm:px-3 lg:flex lg:flex-col lg:gap-0 lg:divide-y lg:px-0 lg:py-0 hair">
       {g.players.map((p, i) => {
         const active = s.waiting.includes(i);
         return (
           <motion.li layout key={p.id}
-            className={`flex min-w-[9.5rem] shrink-0 flex-col px-2 py-2 lg:min-w-0 lg:shrink lg:px-4 lg:py-4 ${active ? 'bg-gallery' : ''}`}>
-            <div className="flex items-center gap-3">
-              <Paddle museum={ctx.museumOf(i)} size={26} raised={high === i} dim={!s.room.members.find(m => m.id === p.id)?.connected} />
+            className={`flex min-w-0 flex-col px-1.5 py-1.5 lg:px-4 lg:py-3 ${active ? 'bg-gallery' : ''}`}>
+            <div className="flex items-center gap-2 lg:gap-3">
+              <Paddle museum={ctx.museumOf(i)} size={22} raised={high === i} dim={!s.room.members.find(m => m.id === p.id)?.connected} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{p.name}{i === ctx.seat && <span className="ml-1.5 text-xs font-normal text-dust">you</span>}</p>
-                <Money value={p.cash} className="text-sm" />
+                <p className="truncate text-sm font-semibold lg:text-base">{p.name}{i === ctx.seat && <span className="ml-1.5 hidden text-xs font-normal text-dust sm:inline">you</span>}</p>
+                <Money value={p.cash} className="text-xs sm:text-sm" />
               </div>
               <span className="num hidden text-xs text-dust lg:inline" title="Paintings in hand">{p.handCount} in hand</span>
             </div>
-            <p className={`ml-[38px] whitespace-nowrap text-xs ${active ? 'text-vermilion' : 'text-dust'}`} aria-live="polite">{statusOf(ctx, i) || '\u00a0'}</p>
+            <p className={`truncate text-[0.68rem] sm:text-xs lg:ml-[34px] ${active ? 'text-vermilion' : 'text-dust'}`} aria-live="polite">{statusOf(ctx, i) || '\u00a0'}</p>
             {p.owned.length > 0 && (
-              <div className="hidden flex-wrap gap-1 lg:ml-[38px] lg:flex">
+              <div className="hidden flex-wrap gap-1 lg:ml-[34px] lg:flex">
                 {p.owned.map(c => (
-                  <motion.div key={c.id} layoutId={`card-${c.id}`} transition={spring} className="h-10 w-8 border border-ink/60 bg-gallery p-[2px]" title={ARTISTS[c.artist]}>
+                  <motion.div key={c.id} layoutId={`card-${c.id}`} transition={spring} className="h-8 w-6 border border-ink/60 bg-gallery p-[2px]" title={ARTISTS[c.artist]}>
                     <Painting id={ctx.s.room.art[c.id]} fit="cover" className="h-full w-full" />
                     <div className="-mt-1 h-1" style={{ background: ARTIST_META[c.artist].color }} />
                   </motion.div>
@@ -189,35 +182,36 @@ function Lot({ ctx, onInfo }: { ctx: Ctx; onInfo: (c: Card) => void }) {
   const artist = cards[0]?.artist;
 
   return (
-    <div className="flex flex-1 flex-col gap-5 px-4 py-5 sm:px-8 lg:min-h-0 lg:overflow-y-auto lg:py-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 py-2 sm:gap-3 sm:px-8 sm:py-3 lg:py-5 xl:flex-row xl:gap-8">
       {cards.length ? (
-        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] items-center gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="flex min-h-0 items-center justify-center gap-4">
+        <>
+          {/* size container: the lot hangs as large as the space left by the controls allows */}
+          <div className="flex min-h-[72px] min-w-0 flex-1 items-center justify-center gap-4 [container-type:size]">
             {cards.map((c, i) => (
               <motion.button key={c.id} layoutId={`card-${c.id}`} transition={spring} onClick={() => onInfo(c)}
-                className="hung group relative min-w-0 cursor-zoom-in text-left [--lot-h:30vh] lg:[--lot-h:clamp(220px,calc(100dvh-420px),620px)]" style={{ maxWidth: cards.length > 1 ? '46%' : '100%', rotate: cards.length > 1 ? (i ? 1.2 : -1.2) : 0 }}
+                className="hung group relative min-w-0 cursor-zoom-in text-left" style={{ padding: 'clamp(5px,2.5cqmin,22px)', maxWidth: cards.length > 1 ? '48%' : '100%', rotate: cards.length > 1 ? (i ? 1.2 : -1.2) : 0 }}
                 aria-label={`About this painting: ${work(ctx.s.room.art[c.id])?.title ?? ''}`}>
-                <Painting id={ctx.s.room.art[c.id]} size="full" maxHeight={cards.length > 1 ? 'calc(var(--lot-h) * 0.75)' : 'var(--lot-h)'} />
+                <Painting id={ctx.s.room.art[c.id]} size="full" maxHeight="calc(100cqh - 2 * clamp(5px,2.5cqmin,22px) - 10px)" />
                 <span className="absolute right-2 top-2 bg-gallery/90 p-1 opacity-0 transition-opacity group-hover:opacity-100"><Icon name="info" size={16} /></span>
               </motion.button>
             ))}
           </div>
-          <div className="flex flex-col gap-4">
-            <div className="flex items-baseline justify-between border-b border-ink pb-2">
+          <div className="flex shrink-0 flex-col gap-2 sm:gap-2.5 xl:w-[320px] xl:self-center lg:[@media(min-height:900px)]:gap-4">
+            <div className="flex items-baseline justify-between border-b border-ink pb-1.5">
               <span className="num text-sm">Lot {lotNumber(g)}</span>
               {type && <motion.span key={`${lotNumber(g)}-${type}`} initial={{ rotate: -30, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }}
                 className="flex items-center gap-1.5 text-sm font-semibold"><Icon name={type} size={18} />{AUCTION_NAMES[type]}</motion.span>}
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="flex items-center gap-2 text-sm"><span className="h-2.5 w-2.5" style={{ background: ARTIST_META[artist].color }} />{ARTISTS[artist]}</p>
-              <h1 className="display mt-1 text-[clamp(1.8rem,3.2vw,2.8rem)] text-balance">{work(ctx.s.room.art[cards[cards.length - 1].id])?.title ?? 'Untitled'}</h1>
-              {cards.length > 1 && <p className="serif mt-1 italic text-charcoal">with {work(ctx.s.room.art[cards[0].id])?.title}, as one lot</p>}
-              <p className="mt-2 text-xs text-dust">Real work by {work(ctx.s.room.art[cards[cards.length - 1].id])?.artist ?? 'unknown'}. Tap the painting for the full record.</p>
+              <h1 className="display mt-0.5 line-clamp-2 text-[clamp(1.35rem,2.6vw,2.4rem)] leading-tight">{work(ctx.s.room.art[cards[cards.length - 1].id])?.title ?? 'Untitled'}</h1>
+              {cards.length > 1 && <p className="serif truncate italic text-charcoal">with {work(ctx.s.room.art[cards[0].id])?.title}, as one lot</p>}
+              <p className="mt-0.5 hidden truncate text-xs text-dust sm:block">By {work(ctx.s.room.art[cards[cards.length - 1].id])?.artist ?? 'unknown'} · tap the painting for its record</p>
             </div>
             <AuctionState ctx={ctx} />
             <Actions ctx={ctx} />
           </div>
-        </div>
+        </>
       ) : (
         <Waiting ctx={ctx} />
       )}
@@ -231,16 +225,16 @@ function Waiting({ ctx }: { ctx: Ctx }) {
   const last = g.lastSale;
   const mine = ph.kind === 'play' && ph.seat === ctx.seat;
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6 text-center">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-hidden text-center sm:gap-6">
       {last && (
         <div className="flex items-end gap-3 opacity-80">
           {last.lot.map(c => (
-            <div key={c.id} className="hung hung-tight w-28 sm:w-36"><Painting id={ctx.s.room.art[c.id]} /></div>
+            <div key={c.id} className="hung hung-tight w-20 sm:w-28 lg:w-36"><Painting id={ctx.s.room.art[c.id]} /></div>
           ))}
         </div>
       )}
       {last && <p className="text-sm text-charcoal">Last lot: {last.free ? `kept by ${ctx.names[last.winner]}, unsold` : `sold to ${ctx.names[last.winner]} for ${money(last.price)}`}</p>}
-      <h1 className="display max-w-[18ch] text-[clamp(2rem,4vw,3.4rem)] text-balance">
+      <h1 className="display max-w-[18ch] text-[clamp(1.8rem,4vw,3.4rem)] text-balance">
         {ph.kind === 'play' ? (mine ? 'Your lot. Choose a painting to offer.' : `${ctx.names[ph.seat]} is choosing the next lot.`) : ph.kind === 'settle' ? 'The round has closed.' : 'The sale is over.'}
       </h1>
       {mine && <p className="max-w-[46ch] text-charcoal">The card's symbol decides how it sells. You earn what the buyer pays, unless the buyer is you.</p>}
@@ -252,7 +246,7 @@ function AuctionState({ ctx }: { ctx: Ctx }) {
   const { g } = ctx;
   const ph = g.phase;
   if (ph.kind === 'double') {
-    return <p className="bg-paper px-4 py-3 text-sm">A double auction needs a second {ARTISTS[ph.lead.artist]} painting (not another double). <b>{ctx.names[ph.asking]}</b> may add one; its symbol decides the sale, and whoever adds it collects the money.</p>;
+    return <p className="bg-paper px-3 py-2 text-sm"><b>{ctx.names[ph.asking]}</b> may add a second {ARTISTS[ph.lead.artist]} (not a double). Its symbol sets the sale; whoever adds it collects.</p>;
   }
   if (ph.kind !== 'auction') return null;
   const a = ph.auction;
@@ -261,7 +255,7 @@ function AuctionState({ ctx }: { ctx: Ctx }) {
       <p className="text-sm text-charcoal">{label}</p>
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.p key={value ?? 'none'} initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -18, opacity: 0 }} transition={spring}
-          className="num text-[clamp(2.4rem,4.5vw,3.6rem)] font-semibold leading-none">{value === null ? '—' : money(value)}</motion.p>
+          className="num text-[clamp(2rem,4vw,3.4rem)] font-semibold leading-none">{value === null ? '—' : money(value)}</motion.p>
       </AnimatePresence>
       {who !== undefined && <p className="mt-1 flex items-center gap-2 text-sm"><Paddle museum={ctx.museumOf(who)} size={14} /> {ctx.names[who]}</p>}
     </div>
@@ -277,8 +271,8 @@ function AuctionState({ ctx }: { ctx: Ctx }) {
   );
   if (a.type === 'hidden') return (
     <div>
-      <p className="text-sm text-charcoal">Sealed bids. Revealed together; ties go to the auctioneer, then clockwise.</p>
-      <ul className="mt-3 flex flex-wrap gap-2">
+      <p className="hidden text-sm text-charcoal sm:block">Sealed bids. Revealed together; ties go to the auctioneer, then clockwise.</p>
+      <ul className="flex flex-wrap gap-2 sm:mt-3">
         {a.bids.map((b, i) => (
           <motion.li key={i} animate={{ rotate: b !== null ? -3 : 0, y: b !== null ? -2 : 0 }} className={`flex items-center gap-1.5 border px-2 py-1 text-xs ${b !== null ? 'border-ink bg-gallery' : 'border-dashed border-stone text-dust'}`}>
             <Icon name="hidden" size={14} />{ctx.names[i]}{i === ctx.seat && b !== null && b >= 0 ? `: ${money(b)}` : ''}
@@ -292,7 +286,7 @@ function AuctionState({ ctx }: { ctx: Ctx }) {
     : big('Fixed price', a.price);
 }
 
-function Stepper({ min, max, initial, onSubmit, label, tone = 'red' }: { min: number; max: number; initial: number; onSubmit: (n: number) => void; label: (n: number) => string; tone?: 'red' | 'ink' }) {
+function Stepper({ min, max, initial, onSubmit, label, tone = 'red', extra }: { min: number; max: number; initial: number; onSubmit: (n: number) => void; label: (n: number) => string; tone?: 'red' | 'ink'; extra?: React.ReactNode }) {
   const [v, setV] = useState(Math.min(max, Math.max(min, initial)));
   useEffect(() => setV(x => Math.min(max, Math.max(min, x))), [min, max]);
   const can = max >= min;
@@ -302,7 +296,7 @@ function Stepper({ min, max, initial, onSubmit, label, tone = 'red' }: { min: nu
         <button className="w-12 text-xl hover:bg-paper disabled:opacity-30" onClick={() => setV(Math.max(min, v - 1))} disabled={v <= min} aria-label="One thousand less">−</button>
         <label className="flex flex-1 items-center justify-center gap-0.5">
           <span className="num text-lg text-dust">$</span>
-          <input className="num w-20 bg-transparent py-2 text-center text-2xl font-semibold outline-none" inputMode="numeric" value={v}
+          <input className="num w-20 bg-transparent py-1.5 text-center text-2xl font-semibold outline-none" inputMode="numeric" value={v}
             onChange={e => { const n = parseInt(e.target.value.replace(/\D/g, '') || '0', 10); setV(Math.min(max, n)); }} aria-label="Amount in thousands" />
           <span className="num text-lg text-dust">,000</span>
         </label>
@@ -311,7 +305,10 @@ function Stepper({ min, max, initial, onSubmit, label, tone = 'red' }: { min: nu
       <div className="flex gap-1">
         {[1, 5, 10].map(d => <button key={d} className="btn min-h-9 flex-1 px-2 text-sm" disabled={v + d > max} onClick={() => setV(v + d)}>+{d}k</button>)}
       </div>
-      <button className={`btn ${tone === 'red' ? 'btn-red' : 'btn-ink'} w-full`} disabled={!can || v < min} onClick={() => onSubmit(v)}>{label(v)}</button>
+      <div className="flex gap-2">
+        <button className={`btn ${tone === 'red' ? 'btn-red' : 'btn-ink'} flex-1`} disabled={!can || v < min} onClick={() => onSubmit(v)}>{label(v)}</button>
+        {extra}
+      </div>
     </div>
   );
 }
@@ -321,10 +318,6 @@ function Actions({ ctx }: { ctx: Ctx }) {
   const ph = g.phase;
   const [error, setError] = useState('');
   useEffect(() => setError(''), [g.v]);
-  // the bid controls sit below the painting on phones and short laptop screens
-  const ref = useRef<HTMLDivElement>(null);
-  const mine = seat !== null && ctx.s.waiting.includes(seat);
-  useEffect(() => { if (mine) ref.current?.scrollIntoView({ block: 'nearest' }); }, [mine, lotNumber(g), ph.kind]);
   if (seat === null) return null;
   const cash = g.players[seat].cash;
   const go = async (a: Parameters<typeof act>[0]) => { const r = await act(a); if (!r.ok) setError(r.error); };
@@ -332,7 +325,7 @@ function Actions({ ctx }: { ctx: Ctx }) {
 
   if (ph.kind === 'double') {
     body = ph.asking === seat
-      ? <div className="flex flex-col gap-2"><p className="text-sm">Pick a matching painting in your hand to add it, or pass the chance on.</p><button className="btn" onClick={() => go({ t: 'decline' })}>Decline</button></div>
+      ? <div className="flex items-center gap-3"><p className="flex-1 text-sm">Pick a lit card below, or pass.</p><button className="btn" onClick={() => go({ t: 'decline' })}>Decline</button></div>
       : <p className="text-sm text-dust">Waiting for {ctx.names[ph.asking]}.</p>;
   } else if (ph.kind === 'auction') {
     const a = ph.auction;
@@ -341,14 +334,15 @@ function Actions({ ctx }: { ctx: Ctx }) {
       body = a.high?.seat === seat
         ? <p className="bg-paper px-4 py-3 font-semibold">You hold the bid. Hold your nerve.</p>
         : <>
-            <Stepper min={high + 1} max={cash} initial={high + 1} label={n => `Bid ${money(n)}`} onSubmit={n => go({ t: 'bid', amount: n })} />
-            <button className="btn btn-ghost w-full" disabled={a.passed.includes(seat)} onClick={() => go({ t: 'pass' })}>{a.passed.includes(seat) ? 'You are out, unless you bid again' : 'I’m out'}</button>
+            <Stepper min={high + 1} max={cash} initial={high + 1} label={n => `Bid ${money(n)}`} onSubmit={n => go({ t: 'bid', amount: n })}
+              extra={!a.passed.includes(seat) && <button className="btn" onClick={() => go({ t: 'pass' })}>I’m out</button>} />
+            {a.passed.includes(seat) && <p className="text-xs text-dust">You are out, unless you bid again.</p>}
           </>;
     } else if (a.type === 'once') {
       const high = a.high?.amount ?? 0;
       body = a.order[a.turn] === seat
-        ? <><Stepper min={high + 1} max={cash} initial={high + 1} label={n => `Bid ${money(n)}`} onSubmit={n => go({ t: 'bid', amount: n })} />
-            <button className="btn btn-ghost w-full" onClick={() => go({ t: 'pass' })}>Pass</button></>
+        ? <Stepper min={high + 1} max={cash} initial={high + 1} label={n => `Bid ${money(n)}`} onSubmit={n => go({ t: 'bid', amount: n })}
+            extra={<button className="btn" onClick={() => go({ t: 'pass' })}>Pass</button>} />
         : <p className="text-sm text-dust">{a.order.indexOf(seat) > a.turn ? 'Your turn is coming.' : 'You have had your say.'}</p>;
     } else if (a.type === 'hidden') {
       const mine = a.bids[seat];
@@ -365,7 +359,7 @@ function Actions({ ctx }: { ctx: Ctx }) {
     }
   }
   return (
-    <div ref={ref} className="flex scroll-mb-20 flex-col gap-2 border-t hair pt-4 lg:scroll-mb-4">
+    <div className="flex flex-col gap-2 border-t hair pt-2.5">
       {body}
       {error && <p role="alert" className="text-sm text-vermilion-deep">{error}</p>}
     </div>
@@ -403,22 +397,23 @@ function Hand({ ctx, onInfo }: { ctx: Ctx; onInfo: (c: Card) => void }) {
         </AnimatePresence>
       </div>
       {error && <p role="alert" className="px-6 text-sm text-vermilion-deep">{error}</p>}
-      <ul className="flex gap-3 overflow-x-auto px-4 pb-4 pt-5 sm:px-6 lg:[@media(max-height:860px)]:pb-3 lg:[@media(max-height:860px)]:pt-4" aria-label="Paintings in your hand">
+      {/* the hand is the one strip that pans sideways: up to 13 cards never fit a phone */}
+      <ul className="flex snap-x gap-2 overflow-x-auto overscroll-x-contain px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3 [scrollbar-width:none] sm:pt-4 sm:gap-3 sm:px-6 lg:[@media(max-height:860px)]:pt-3" aria-label="Paintings in your hand">
         <AnimatePresence initial={false} mode="popLayout">
           {hand.map((c, i) => {
             const ok = eligible(c);
             const picked = sel === c.id;
             return (
-              <motion.li key={c.id} layout initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="shrink-0">
+              <motion.li key={c.id} layout initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="shrink-0 snap-start">
                 <motion.button layoutId={`card-${c.id}`} transition={spring}
                   onClick={() => (ok ? setSel(picked ? null : c.id) : onInfo(c))}
                   whileHover={{ y: -10, rotate: i % 2 ? 0.8 : -0.8 }} whileTap={{ scale: 0.97 }}
-                  animate={{ y: picked ? -18 : 0, scale: picked ? 1.06 : 1, opacity: (myPlay || myDouble) && !ok ? 0.45 : 1 }}
+                  animate={{ y: picked ? -12 : 0, scale: picked ? 1.04 : 1, opacity: (myPlay || myDouble) && !ok ? 0.45 : 1 }}
                   aria-pressed={picked} aria-label={`${ARTISTS[c.artist]}, ${AUCTION_NAMES[c.type]}: ${work(ctx.s.room.art[c.id])?.title ?? ''}`}
-                  className={`flex w-[7.5rem] flex-col bg-gallery text-left shadow-[var(--shadow-hang)] outline outline-1 sm:w-[8.75rem] lg:[@media(max-height:860px)]:w-[6.25rem] ${picked ? 'outline-2 outline-vermilion' : 'outline-ink/70'}`}>
+                  className={`flex ${myPlay || myDouble ? 'w-[5.75rem]' : 'w-[3.75rem]'} flex-col bg-gallery text-left shadow-[var(--shadow-hang)] outline outline-1 transition-[width] sm:w-[7.5rem] lg:w-[8.75rem] lg:[@media(max-height:860px)]:w-[6.25rem] ${picked ? 'outline-2 outline-vermilion' : 'outline-ink/70'}`}>
                   <div className="p-1.5"><Painting id={ctx.s.room.art[c.id]} fit="cover" className="aspect-[4/5] w-full" /></div>
                   <div className="flex items-center justify-between gap-1 border-t hair px-2 py-1.5" style={{ boxShadow: `inset 0 3px 0 ${ARTIST_META[c.artist].hex}` }}>
-                    <span className="truncate text-[0.72rem] font-semibold">{ARTISTS[c.artist]}</span>
+                    <span className="truncate text-[0.72rem] font-semibold"><span className="sm:hidden">{ARTISTS[c.artist].split(' ')[0]}</span><span className="hidden sm:inline">{ARTISTS[c.artist]}</span></span>
                     <span title={AUCTION_NAMES[c.type]}><Icon name={c.type} size={16} /></span>
                   </div>
                 </motion.button>
@@ -486,7 +481,7 @@ function SoldBanner({ sale, ctx }: { sale: { sale: Sale; n: number } | null; ctx
   return (
     <AnimatePresence>
       {s && shown === sale.n && (
-        <motion.div key={shown} className="pointer-events-none fixed inset-x-0 top-24 z-40 flex justify-center px-4"
+        <motion.div key={shown} className="pointer-events-none fixed inset-x-0 top-[34%] z-40 flex justify-center px-4"
           initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} role="status">
           <div className="flex max-w-xl items-center gap-4 border border-ink bg-gallery px-5 py-4 shadow-[var(--shadow-lift)]">
             <motion.div initial={{ rotate: -55, originX: 1, originY: 1 }} animate={{ rotate: [-55, 8, 0] }} transition={{ duration: 0.45, times: [0, 0.6, 1], ease: 'easeIn' }}>
