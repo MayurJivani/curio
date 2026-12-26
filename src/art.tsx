@@ -13,7 +13,7 @@ export const ARTIST_META = [
   { name: 'Otto Ruckus', color: 'var(--color-vermilion)', hex: '#d63a1c', school: 'Expressive figuration', line: 'Paints people the way they look after an argument.' },
   { name: 'Lucie Nocturne', color: 'var(--color-plum)', hex: '#5d3a62', school: 'Dreams and symbols', line: 'Has never once explained a painting. Will not start now.' },
   { name: 'Agnes Field', color: 'var(--color-mustard)', hex: '#d39b17', school: 'Colour and atmosphere', line: 'Mostly weather. Collectors call it serenity.' },
-  { name: 'Juno Flux', color: 'var(--color-forest)', hex: '#2c5a3c', school: 'Graphic experiment', line: 'Prints, posters, woodblocks. Prolific to a fault.' },
+  { name: 'Juno Flux', color: 'var(--color-forest)', hex: '#2c5a3c', school: 'Wild colour', line: 'Has never met a green she would not paint orange. Prolific to a fault.' },
 ];
 
 export const PROVIDERS = { met: 'The Metropolitan Museum of Art', cma: 'The Cleveland Museum of Art', aic: 'Art Institute of Chicago' };

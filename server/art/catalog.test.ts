@@ -19,6 +19,10 @@ describe('catalog', () => {
     expect(dupes(w => `${norm(w.title)}|${norm(w.artist)}`)).toEqual([]);
   });
 
+  it('only hangs paintings, never prints or drawings', () => {
+    for (const w of all) expect(w.medium, w.id).toMatch(/\b(oil|tempera|acrylic|encaustic|distemper)\b/i);
+  });
+
   it('only lists open-access records with an attribution', () => {
     for (const w of all) {
       expect(w.title, w.id).toBeTruthy();

@@ -7,6 +7,7 @@ export const ALLOWED_HOSTS = new Set([
   'www.artic.edu',
   'artic.edu',
   'images.metmuseum.org',
+  'images2.metmuseum.org', // images.metmuseum.org now answers 302 to here
   'openaccess-cdn.clevelandart.org',
 ]);
 

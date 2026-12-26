@@ -19,6 +19,12 @@ describe('cachedImage', () => {
     expect(String(f.mock.calls[1][0])).toContain('/full/843,/');
   });
 
+  it('follows the Met redirect to its images2 host', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(redirect('https://images2.metmuseum.org/CRDImages/ep/web-large/DP-41223-001.jpg')).mockResolvedValueOnce(jpeg()));
+    const r = await cachedImage('https://images.metmuseum.org/CRDImages/ep/web-large/DP-41223-001.jpg', dir());
+    expect(r.type).toBe('image/jpeg');
+  });
+
   it('refuses a redirect to another host', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(redirect('https://evil.example/a.jpg')));
     await expect(cachedImage('https://www.artic.edu/iiif/2/y/full/1686,/0/default.jpg', dir())).rejects.toThrow('redirect not allowed');

@@ -3,3 +3,4 @@ dist
 data
 .conclave
 *.log
+e2e/shots

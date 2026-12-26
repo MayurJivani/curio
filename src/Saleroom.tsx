@@ -31,7 +31,7 @@ export function Saleroom({ s }: { s: Snapshot }) {
 
   return (
     <LayoutGroup>
-      <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+      <div className="flex min-h-dvh flex-col overflow-x-clip lg:h-dvh lg:overflow-hidden">
         <TopBar ctx={ctx} onPanel={setPanel} sound={sound} />
         {!connected && <div role="status" className="bg-ink px-4 py-1.5 text-center text-sm text-gallery">Reconnecting to the saleroom…</div>}
 
@@ -191,11 +191,11 @@ function Lot({ ctx, onInfo }: { ctx: Ctx; onInfo: (c: Card) => void }) {
   return (
     <div className="flex flex-1 flex-col gap-5 px-4 py-5 sm:px-8 lg:min-h-0 lg:overflow-y-auto lg:py-6">
       {cards.length ? (
-        <div className="grid flex-1 items-center gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] items-center gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-h-0 items-center justify-center gap-4">
             {cards.map((c, i) => (
               <motion.button key={c.id} layoutId={`card-${c.id}`} transition={spring} onClick={() => onInfo(c)}
-                className="hung group relative min-w-0 cursor-zoom-in text-left [--lot-h:30vh] lg:[--lot-h:min(54vh,620px)]" style={{ maxWidth: cards.length > 1 ? '46%' : '100%', rotate: cards.length > 1 ? (i ? 1.2 : -1.2) : 0 }}
+                className="hung group relative min-w-0 cursor-zoom-in text-left [--lot-h:30vh] lg:[--lot-h:clamp(220px,calc(100dvh-420px),620px)]" style={{ maxWidth: cards.length > 1 ? '46%' : '100%', rotate: cards.length > 1 ? (i ? 1.2 : -1.2) : 0 }}
                 aria-label={`About this painting: ${work(ctx.s.room.art[c.id])?.title ?? ''}`}>
                 <Painting id={ctx.s.room.art[c.id]} size="full" maxHeight={cards.length > 1 ? 'calc(var(--lot-h) * 0.75)' : 'var(--lot-h)'} />
                 <span className="absolute right-2 top-2 bg-gallery/90 p-1 opacity-0 transition-opacity group-hover:opacity-100"><Icon name="info" size={16} /></span>
@@ -391,11 +391,11 @@ function Hand({ ctx, onInfo }: { ctx: Ctx; onInfo: (c: Card) => void }) {
 
   return (
     <div className={`relative z-10 border-t border-ink bg-paper/70 ${myPlay || myDouble ? 'shadow-[0_-10px_30px_-12px_rgb(214_58_28/0.45)]' : ''}`}>
-      <div className="flex items-center justify-between gap-3 px-4 pt-2 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-2 sm:px-6">
         <p className="text-sm"><span className="font-semibold">Your hand</span> <span className="text-dust">· {hand.length} paintings · <Money value={g.players[seat!].cash} /></span></p>
         <AnimatePresence>
           {chosen && (
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2">
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="ml-auto flex items-center gap-2 whitespace-nowrap">
               <button className="btn btn-ghost min-h-9 px-2 text-sm" onClick={() => onInfo(chosen)}>About it</button>
               <button className="btn btn-red min-h-9 px-3 text-sm" onClick={commit}><Icon name="gavel" size={16} />{myPlay ? (chosen.type === 'double' ? 'Offer as a double' : 'Offer this lot') : 'Add to the lot'}</button>
             </motion.div>
@@ -403,7 +403,7 @@ function Hand({ ctx, onInfo }: { ctx: Ctx; onInfo: (c: Card) => void }) {
         </AnimatePresence>
       </div>
       {error && <p role="alert" className="px-6 text-sm text-vermilion-deep">{error}</p>}
-      <ul className="flex gap-3 overflow-x-auto px-4 pb-4 pt-5 sm:px-6" aria-label="Paintings in your hand">
+      <ul className="flex gap-3 overflow-x-auto px-4 pb-4 pt-5 sm:px-6 lg:[@media(max-height:860px)]:pb-3 lg:[@media(max-height:860px)]:pt-4" aria-label="Paintings in your hand">
         <AnimatePresence initial={false} mode="popLayout">
           {hand.map((c, i) => {
             const ok = eligible(c);
@@ -415,7 +415,7 @@ function Hand({ ctx, onInfo }: { ctx: Ctx; onInfo: (c: Card) => void }) {
                   whileHover={{ y: -10, rotate: i % 2 ? 0.8 : -0.8 }} whileTap={{ scale: 0.97 }}
                   animate={{ y: picked ? -18 : 0, scale: picked ? 1.06 : 1, opacity: (myPlay || myDouble) && !ok ? 0.45 : 1 }}
                   aria-pressed={picked} aria-label={`${ARTISTS[c.artist]}, ${AUCTION_NAMES[c.type]}: ${work(ctx.s.room.art[c.id])?.title ?? ''}`}
-                  className={`flex w-[7.5rem] flex-col bg-gallery text-left shadow-[var(--shadow-hang)] outline outline-1 sm:w-[8.75rem] ${picked ? 'outline-2 outline-vermilion' : 'outline-ink/70'}`}>
+                  className={`flex w-[7.5rem] flex-col bg-gallery text-left shadow-[var(--shadow-hang)] outline outline-1 sm:w-[8.75rem] lg:[@media(max-height:860px)]:w-[6.25rem] ${picked ? 'outline-2 outline-vermilion' : 'outline-ink/70'}`}>
                   <div className="p-1.5"><Painting id={ctx.s.room.art[c.id]} fit="cover" className="aspect-[4/5] w-full" /></div>
                   <div className="flex items-center justify-between gap-1 border-t hair px-2 py-1.5" style={{ boxShadow: `inset 0 3px 0 ${ARTIST_META[c.artist].hex}` }}>
                     <span className="truncate text-[0.72rem] font-semibold">{ARTISTS[c.artist]}</span>

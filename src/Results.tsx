@@ -78,7 +78,7 @@ export function RoundResults({ ctx, onClose }: { ctx: Ctx; onClose: () => void }
         </ul>
       </motion.section>
 
-      <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-ink pt-5">
+      <div className="sticky bottom-0 mt-10 flex flex-wrap items-center gap-4 border-t border-ink bg-ivory py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {isHost
           ? <button className="btn btn-red" onClick={() => act({ t: 'next' })}><Icon name="gavel" />Open round {ROMAN[r.round + 1]}</button>
           : <p className="text-charcoal">The host opens round {ROMAN[r.round + 1]}. It opens by itself shortly.</p>}

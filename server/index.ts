@@ -23,7 +23,7 @@ app.disable('x-powered-by');
 app.use((_req, res, next) => {
   res.set({
     // blob: in script-src is for Knock's AudioWorklet module; data: covers the favicon, paper grain and inlined fonts.
-    'content-security-policy': "default-src 'self'; script-src 'self' blob:; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+    'content-security-policy': "default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
   });
