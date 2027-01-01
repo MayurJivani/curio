@@ -42,4 +42,48 @@ describe('server', () => {
     expect((await emit('watch', { code: 'ZZZZ' })).error).toMatch(/Too many wrong room codes/);
     expect((await emit('join', { code: 'ZZZZ', name: 'Ada' })).error).toMatch(/Too many wrong room codes/);
   });
+
+  it('keeps a dropped seat mid-game and gives it back by token, or by name only while it is away', async () => {
+    type Snap = { seat: number | null; game: { players: { hand: unknown[] }[] } | null; room: { members: { id: string; connected: boolean }[] } };
+    const open: Socket[] = [];
+    const dealer = () => {
+      const s = io(base, { transports: ['websocket'], forceNew: true });
+      open.push(s);
+      const d = { s, snap: null as Snap | null, call: (ev: string, p: object = {}) => new Promise<any>(r => s.emit(ev, p, r)) };
+      s.on('state', (x: Snap) => (d.snap = x));
+      return d;
+    };
+    const until = async (fn: () => boolean) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise(r => setTimeout(r, 20)); expect(fn()).toBe(true); };
+    try {
+      const [ada, bea, cy] = [dealer(), dealer(), dealer()];
+      const a = await ada.call('create', { name: 'Ada', museum: 0 });
+      const b = await bea.call('join', { code: a.code, name: 'Bea', museum: 1 });
+      await cy.call('join', { code: a.code, name: 'Cy', museum: 2 });
+      expect((await ada.call('start')).ok).toBe(true);
+      await until(() => !!bea.snap?.game);
+      const hand = JSON.stringify(bea.snap!.game!.players[bea.snap!.seat!].hand);
+
+      // A connected seat cannot be taken by name.
+      expect((await dealer().call('join', { code: a.code, name: 'bea' })).ok).toBe(false);
+
+      bea.s.disconnect();
+      await until(() => ada.snap!.room.members.some(m => m.id === b.id && !m.connected));
+
+      const back = dealer();
+      const r = await back.call('resume', { code: a.code, id: b.id, token: b.token });
+      expect(r.ok).toBe(true);
+      await until(() => JSON.stringify(back.snap?.game?.players[back.snap!.seat!]?.hand) === hand);
+      expect(ada.snap!.room.members.find(m => m.id === b.id)!.connected).toBe(true);
+
+      back.s.disconnect();
+      await until(() => ada.snap!.room.members.some(m => m.id === b.id && !m.connected));
+      const phone = dealer();
+      const p = await phone.call('join', { code: a.code, name: 'BEA' });
+      expect(p).toMatchObject({ ok: true, id: b.id, token: b.token });
+      await until(() => JSON.stringify(phone.snap?.game?.players[phone.snap!.seat!]?.hand) === hand);
+      expect((await dealer().call('join', { code: a.code, name: 'Dee' })).error).toMatch(/already started/);
+    } finally {
+      open.forEach(s => s.close());
+    }
+  });
 });

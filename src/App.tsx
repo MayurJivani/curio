@@ -60,13 +60,13 @@ function Room({ code, table }: { code: string; table: boolean }) {
   if (status === 'missing') return <Notice title="No sale by that code" body="The room may have closed, or the code is mistyped." action={<button className="btn" onClick={() => navigate('/')}>Back to the entrance</button>} />;
   if (!s || status === 'binding') return <Notice title="Opening the doors…" />;
   if (status === 'guest' && !s.me) {
-    if (s.game) return <Notice title="This sale is under way" body="Seats are taken. You can still watch the table." action={<button className="btn" onClick={() => navigate(`/r/${code}/table`)}>Watch the table</button>} />;
-    return <JoinHere code={code} taken={s.room.members.map(m => m.museum)} onJoined={() => setStatus('ok')} error={error} setError={setError} />;
+    if (s.game && s.room.members.every(m => m.connected)) return <Notice title="This sale is under way" body="Seats are taken. You can still watch the table." action={<button className="btn" onClick={() => navigate(`/r/${code}/table`)}>Watch the table</button>} />;
+    return <JoinHere code={code} started={!!s.game} taken={s.room.members.map(m => m.museum)} onJoined={() => setStatus('ok')} error={error} setError={setError} />;
   }
   return s.game ? <Suspense fallback={<Notice title="Opening the doors…" />}><Saleroom s={s} /></Suspense> : <Lobby s={s} />;
 }
 
-function JoinHere({ code, taken, onJoined, error, setError }: { code: string; taken: number[]; onJoined: () => void; error: string; setError: (e: string) => void }) {
+function JoinHere({ code, started, taken, onJoined, error, setError }: { code: string; started: boolean; taken: number[]; onJoined: () => void; error: string; setError: (e: string) => void }) {
   const [name, setName] = useState(() => localStorage.getItem('curio:name') ?? '');
   const [museum, setMuseum] = useState(() => [0, 1, 2, 3, 4].find(i => !taken.includes(i)) ?? 0);
   async function submit(e: React.FormEvent) {
@@ -84,13 +84,13 @@ function JoinHere({ code, taken, onJoined, error, setError }: { code: string; ta
     onJoined();
   }
   return (
-    <Notice title={`Sale ${code}`} body="Take a seat. Your phone becomes your private paddle.">
+    <Notice title={`Sale ${code}`} body={started ? 'The sale is under way. Enter the name you joined with to take your seat back.' : 'Take a seat. Your phone becomes your private paddle.'}>
       <form onSubmit={submit} className="mt-6 w-full max-w-sm space-y-4 text-left">
         <label className="block">
           <span className="mb-1 block text-sm text-charcoal">Your name</span>
           <input className="field" value={name} onChange={e => setName(e.target.value)} maxLength={18} required autoFocus />
         </label>
-        <MuseumPicker value={museum} onChange={setMuseum} taken={taken} />
+        {!started && <MuseumPicker value={museum} onChange={setMuseum} taken={taken} />}
         {error && <p role="alert" className="text-sm text-vermilion-deep">{error}</p>}
         <button className="btn btn-red w-full"><Icon name="gavel" />Take a seat</button>
         <ClubLabel join onName={n => { setName(n.slice(0, 18)); localStorage.setItem('curio:name', n.slice(0, 18)); }} />

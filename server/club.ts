@@ -9,13 +9,20 @@ const RETURN_COOKIE = 'curio_club_return';
 // Only a room path survives the round trip, so the return cannot become an open redirect.
 const back = (p: unknown) => (typeof p === 'string' && /^\/r\/[A-Za-z]{4}$/.test(p) ? p : '/');
 
-const cookie = (req: Request, name: string) =>
+const cookie = (req: Pick<Request, 'headers'>, name: string) =>
   req.headers.cookie?.split(/;\s*/).find(c => c.startsWith(`${name}=`))?.slice(name.length + 1);
+
+// shortcut: sessions live in memory and vanish on restart (the name stays in localStorage), move to DATA_DIR if that matters.
+const sessions = new Map<string, { sub: string; name: string; exp: number }>();
+const session = (req: Pick<Request, 'headers'>) => {
+  const s = sessions.get(cookie(req, SESSION_COOKIE) ?? '');
+  return s && s.exp > Date.now() ? s : undefined;
+};
+// The Club account behind a request (a socket handshake), so a dealer can reclaim an away seat with it.
+export const clubSub = (req: Pick<Request, 'headers'>) => session(req)?.sub;
 
 export function clubRoutes(o: { publicUrl: string; clubUrl?: string; fetchKeys?: () => Promise<unknown> }) {
   const club = createClubSso({ client: 'curio', ...o });
-  // shortcut: sessions live in memory and vanish on restart (the name stays in localStorage), move to DATA_DIR if that matters.
-  const sessions = new Map<string, { sub: string; name: string; exp: number }>();
   const secure = (req: Request) => req.secure || req.get('x-forwarded-proto') === 'https' || o.publicUrl.startsWith('https:');
   const router = Router();
 
@@ -45,9 +52,8 @@ export function clubRoutes(o: { publicUrl: string; clubUrl?: string; fetchKeys?:
   });
 
   router.get('/api/club/me', (req, res) => {
-    const s = sessions.get(cookie(req, SESSION_COOKIE) ?? '');
     res.set('cache-control', 'no-store');
-    res.json({ name: s && s.exp > Date.now() ? s.name : null });
+    res.json({ name: session(req)?.name ?? null });
   });
 
   return router;

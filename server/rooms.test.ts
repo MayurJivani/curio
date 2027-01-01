@@ -65,6 +65,23 @@ describe('rooms security', () => {
     expect(r.game!.round).toBe(1);
   });
 
+  it('gives an away seat back by name or Club account, never a connected one', () => {
+    const { r, m: host } = rooms.create('Ada', 0, 'club-ada');
+    const bea = rooms.join(r.code, 'Bea', 1);
+    rooms.join(r.code, 'Cy', 2);
+    expect(() => rooms.join(r.code, 'bea', 3)).toThrow('taken');
+    bea.connected = false;
+    expect(rooms.join(r.code, ' BEA ', 3)).toBe(bea);
+    expect(bea.museum).toBe(1);
+    rooms.start(r, host);
+    expect(() => rooms.join(r.code, 'Ada', 0)).toThrow('already started');
+    expect(() => rooms.join(r.code, 'Other name', 0, 'club-ada')).toThrow('already started');
+    host.connected = false;
+    expect(rooms.join(r.code, 'Other name', 0, 'club-ada')).toBe(host);
+    expect(() => rooms.join(r.code, 'Other name', 0, 'club-bea')).toThrow('already started');
+    expect(r.members).toHaveLength(3);
+  });
+
   it('evicts an abandoned room instead of refusing when the house is full', () => {
     const all = Array.from({ length: 500 }, () => rooms.create('Ada', 0).r);
     expect(() => rooms.create('Bea', 0)).toThrow('full');

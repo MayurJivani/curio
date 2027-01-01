@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { RuleError, type Action } from '../shared/engine.ts';
 import { cachedImage } from './art/images.ts';
-import { clubRoutes } from './club.ts';
+import { clubRoutes, clubSub } from './club.ts';
 import type { Artwork } from './art/providers.ts';
 import { Rooms, type Room } from './rooms.ts';
 
@@ -119,14 +119,14 @@ io.on('connection', (socket: Socket) => {
   };
 
   handle('create', async ({ name, museum }) => {
-    const { r, m } = rooms.create(name, museum);
+    const { r, m } = rooms.create(name, museum, clubSub(socket.handshake));
     bind(r, m.id);
     await broadcast(r);
     return { code: r.code, id: m.id, token: m.token };
   });
   handle('join', async ({ code, name, museum }) => {
     find(code);
-    const m = rooms.join(code, name, museum);
+    const m = rooms.join(code, name, museum, clubSub(socket.handshake));
     const r = rooms.get(code);
     bind(r, m.id);
     await broadcast(r);

@@ -5,7 +5,7 @@ import { apply, newGame, shuffle, timeLimit, view, waitingOn, CARDS_PER_ARTIST, 
 import type { Artwork } from './art/providers.ts';
 
 export const MUSEUMS = 5;
-export interface Member { id: string; token: string; name: string; museum: number; connected: boolean }
+export interface Member { id: string; token: string; name: string; museum: number; connected: boolean; club?: string }
 export interface Room {
   code: string;
   created: number;
@@ -63,7 +63,7 @@ export class Rooms {
     }
   }
 
-  create(name: string, museum: number) {
+  create(name: string, museum: number, club?: string) {
     if (this.rooms.size >= MAX_ROOMS) this.evictIdle();
     if (this.rooms.size >= MAX_ROOMS) throw new RuleError('The auction house is full. Try again later.');
     let code = '';
@@ -72,7 +72,7 @@ export class Rooms {
     const r: Room = { code, created: Date.now(), touched: Date.now(), host: '', members: [], game: null, art: {}, deadline: null, nonces: {} };
     this.rooms.set(code, r);
     try {
-      const m = this.join(code, name, museum);
+      const m = this.join(code, name, museum, club);
       r.host = m.id;
       return { r, m };
     } catch (e) {
@@ -96,17 +96,21 @@ export class Rooms {
     return r;
   }
 
-  join(code: string, name: string, museum: number) {
+  // club is the signed-in Club account (sub), if any.
+  join(code: string, name: string, museum: number, club?: string) {
     const r = this.get(code);
+    const clean = String(name ?? '').replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+    // A dealer on a new phone or browser gets an away seat back by its name or Club account; a connected seat is never handed over.
+    const away = r.members.find(m => !m.connected && ((club && m.club === club) || (clean && m.name.toLowerCase() === clean.toLowerCase())));
+    if (away) return away;
     if (r.game) throw new RuleError('This sale has already started');
     if (r.members.length >= 5) throw new RuleError('This sale is full (5 dealers)');
-    const clean = String(name ?? '').replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
     if (!clean) throw new RuleError('Enter a name for your museum');
     if (r.members.some(m => m.name.toLowerCase() === clean.toLowerCase())) throw new RuleError('That name is taken in this room');
     const taken = new Set(r.members.map(m => m.museum));
     const mus = Number.isInteger(museum) && museum >= 0 && museum < MUSEUMS && !taken.has(museum)
       ? museum : [0, 1, 2, 3, 4].find(i => !taken.has(i))!;
-    const m: Member = { id: randomBytes(6).toString('hex'), token: randomBytes(18).toString('base64url'), name: clean, museum: mus, connected: true };
+    const m: Member = { id: randomBytes(6).toString('hex'), token: randomBytes(18).toString('base64url'), name: clean, museum: mus, connected: true, club };
     r.members.push(m);
     this.save(r);
     return m;
