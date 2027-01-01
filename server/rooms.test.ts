@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Rooms } from './rooms';
+import { Claim, Rooms } from './rooms';
 
 let dir = '';
 let rooms: Rooms;
@@ -65,21 +65,27 @@ describe('rooms security', () => {
     expect(r.game!.round).toBe(1);
   });
 
-  it('gives an away seat back by name or Club account, never a connected one', () => {
+  it('gives an away seat back silently only to its Club account; a name alone needs the host', () => {
     const { r, m: host } = rooms.create('Ada', 0, 'club-ada');
     const bea = rooms.join(r.code, 'Bea', 1);
     rooms.join(r.code, 'Cy', 2);
     expect(() => rooms.join(r.code, 'bea', 3)).toThrow('taken');
     bea.connected = false;
-    expect(rooms.join(r.code, ' BEA ', 3)).toBe(bea);
-    expect(bea.museum).toBe(1);
+    const claim = (name: string) => { try { rooms.join(r.code, name, 3); } catch (e) { return e; } };
+    expect(claim(' BEA ')).toBeInstanceOf(Claim);
+    expect((claim(' BEA ') as Claim).seat).toBe(bea);
     rooms.start(r, host);
-    expect(() => rooms.join(r.code, 'Ada', 0)).toThrow('already started');
     expect(() => rooms.join(r.code, 'Other name', 0, 'club-ada')).toThrow('already started');
     host.connected = false;
+    expect(claim('Ada')).toBeInstanceOf(Claim);
     expect(rooms.join(r.code, 'Other name', 0, 'club-ada')).toBe(host);
     expect(() => rooms.join(r.code, 'Other name', 0, 'club-bea')).toThrow('already started');
     expect(r.members).toHaveLength(3);
+
+    const old = bea.token;
+    rooms.reissue(r, bea);
+    expect(() => rooms.auth(r.code, bea.id, old)).toThrow('someone else');
+    expect(rooms.auth(r.code, bea.id, bea.token).m).toBe(bea);
   });
 
   it('evicts an abandoned room instead of refusing when the house is full', () => {

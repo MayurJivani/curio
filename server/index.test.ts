@@ -12,7 +12,7 @@ let srv: ChildProcess;
 let client: Socket;
 
 beforeAll(async () => {
-  srv = spawn('node_modules/.bin/tsx', ['server/index.ts'], { env: { ...process.env, PORT: String(port), DATA_DIR: data }, stdio: 'ignore' });
+  srv = spawn('node_modules/.bin/tsx', ['server/index.ts'], { env: { ...process.env, PORT: String(port), DATA_DIR: data, CLAIM_MS: '1500' }, stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
     if (await fetch(base + '/health').then(r => r.ok, () => false)) break;
     await new Promise(r => setTimeout(r, 100));
@@ -43,17 +43,18 @@ describe('server', () => {
     expect((await emit('join', { code: 'ZZZZ', name: 'Ada' })).error).toMatch(/Too many wrong room codes/);
   });
 
-  it('keeps a dropped seat mid-game and gives it back by token, or by name only while it is away', async () => {
-    type Snap = { seat: number | null; game: { players: { hand: unknown[] }[] } | null; room: { members: { id: string; connected: boolean }[] } };
+  it('keeps a dropped seat mid-game: the token resumes it, a name on a new device needs the host', async () => {
+    type Snap = { me: string | null; seat: number | null; claims: { id: string; name: string }[]; game: { players: { hand: unknown[] }[] } | null; room: { members: { id: string; connected: boolean }[] } };
     const open: Socket[] = [];
     const dealer = () => {
       const s = io(base, { transports: ['websocket'], forceNew: true });
       open.push(s);
-      const d = { s, snap: null as Snap | null, call: (ev: string, p: object = {}) => new Promise<any>(r => s.emit(ev, p, r)) };
+      const d = { s, snap: null as Snap | null, claimed: null as any, call: (ev: string, p: object = {}) => new Promise<any>(r => s.emit(ev, p, r)) };
       s.on('state', (x: Snap) => (d.snap = x));
+      s.on('claimed', (x: unknown) => (d.claimed = x));
       return d;
     };
-    const until = async (fn: () => boolean) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise(r => setTimeout(r, 20)); expect(fn()).toBe(true); };
+    const until = async (fn: () => boolean) => { for (let i = 0; i < 250 && !fn(); i++) await new Promise(r => setTimeout(r, 20)); expect(fn()).toBe(true); };
     try {
       const [ada, bea, cy] = [dealer(), dealer(), dealer()];
       const a = await ada.call('create', { name: 'Ada', museum: 0 });
@@ -76,14 +77,55 @@ describe('server', () => {
       expect(ada.snap!.room.members.find(m => m.id === b.id)!.connected).toBe(true);
 
       back.s.disconnect();
-      await until(() => ada.snap!.room.members.some(m => m.id === b.id && !m.connected));
-      const phone = dealer();
-      const p = await phone.call('join', { code: a.code, name: 'BEA' });
-      expect(p).toMatchObject({ ok: true, id: b.id, token: b.token });
-      await until(() => JSON.stringify(phone.snap?.game?.players[phone.snap!.seat!]?.hand) === hand);
+      const away = () => ada.snap!.room.members.some(m => m.id === b.id && !m.connected);
+      await until(away);
+      const seat = bea.snap!.seat!;
+      const ask = async () => {
+        const d = dealer();
+        await d.call('watch', { code: a.code });
+        expect(await d.call('join', { code: a.code, name: 'BEA' })).toEqual({ ok: true, pending: true });
+        await until(() => ada.snap!.claims.some(c => c.id === b.id && c.name === 'Bea'));
+        return d;
+      };
+
+      // A name alone parks a request: no seat, no token, no hand until the host answers.
+      const phone = await ask();
+      expect(phone.snap!.me).toBeNull();
+      expect(phone.snap!.game!.players[seat].hand).toEqual([]);
+      expect(cy.snap!.claims).toEqual([]);
+      expect((await dealer().call('join', { code: a.code, name: 'Bea' })).error).toMatch(/already asking/);
+      expect((await cy.call('claim', { id: b.id, allow: true })).error).toMatch(/Only the host/);
+
+      // Deny, expiry and the seat reconnecting all end the request with a no.
+      await ada.call('claim', { id: b.id, allow: false });
+      await until(() => phone.claimed?.error === 'The host said no.');
+      await until(() => ada.snap!.claims.length === 0);
+      const slow = await ask();
+      await until(() => /did not answer/.test(slow.claimed?.error));
+      const late = await ask();
+      const again = dealer();
+      expect((await again.call('resume', { code: a.code, id: b.id, token: b.token })).ok).toBe(true);
+      await until(() => /back at the table/.test(late.claimed?.error));
+      again.s.disconnect();
+      await until(away);
+
+      // Allow: a fresh token with the same hand, and the old token is dead.
+      const ok = await ask();
+      await ada.call('claim', { id: b.id, allow: true });
+      await until(() => ok.claimed?.ok === true);
+      expect(ok.claimed).toMatchObject({ code: a.code, id: b.id });
+      expect(ok.claimed.token).not.toBe(b.token);
+      expect((await ok.call('resume', { code: a.code, id: b.id, token: ok.claimed.token })).ok).toBe(true);
+      await until(() => JSON.stringify(ok.snap?.game?.players[seat]?.hand) === hand);
+      expect((await dealer().call('resume', { code: a.code, id: b.id, token: b.token })).error).toMatch(/someone else/);
+
+      // A dropped host by name: nobody is left to approve, so no request at all.
+      ada.s.disconnect();
+      await until(() => cy.snap!.room.members.some(m => m.id === a.id && !m.connected));
+      expect((await dealer().call('join', { code: a.code, name: 'Ada' })).error).toMatch(/host is away/);
       expect((await dealer().call('join', { code: a.code, name: 'Dee' })).error).toMatch(/already started/);
     } finally {
       open.forEach(s => s.close());
     }
-  });
+  }, 20_000);
 });

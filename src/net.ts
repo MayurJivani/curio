@@ -9,10 +9,11 @@ export interface Snapshot {
   seat: number | null;
   game: Game | null;
   waiting: number[];
+  claims?: { id: string; name: string }[]; // host only: dealers asking for their seat back on a new device
   now: number;
   skew: number;
 }
-type Reply = { ok: true; [k: string]: any } | { ok: false; error: string };
+export type Reply = { ok: true; [k: string]: any } | { ok: false; error: string };
 
 export const socket = io({ autoConnect: true, transports: ['websocket', 'polling'] });
 

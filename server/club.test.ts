@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clubRoutes } from './club';
+import { clubRoutes, clubSub } from './club';
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -51,6 +51,16 @@ describe('club sign-in', () => {
     const session = cb.headers.getSetCookie().find(c => c.startsWith('curio_club='))!.split(';')[0];
     expect(await (await get('/api/club/me', session)).json()).toEqual({ name: 'Peggy G' });
     expect(await (await get('/api/club/me')).json()).toEqual({ name: null });
+  });
+
+  it('trusts a Club account for a seat only from a server session, never a cookie the page could write', async () => {
+    const state = await begin();
+    const c = claims(state);
+    const cb = await get(`/auth/club/callback?state=${state}&token=${token(c)}`, `club_sso_state=${state}`);
+    const session = cb.headers.getSetCookie().find(x => x.startsWith('curio_club='))!.split(';')[0];
+    expect(clubSub({ headers: { cookie: session } })).toBe(c.sub);
+    for (const forged of [b64({ sub: c.sub, name: c.name }), encodeURIComponent(JSON.stringify({ sub: c.sub, name: c.name })), c.sub, `${session.slice(11)}x`])
+      expect(clubSub({ headers: { cookie: `curio_club=${forged}` } })).toBeUndefined();
   });
 
   it('rejects a callback whose state does not match the cookie', async () => {

@@ -22,6 +22,12 @@ const ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
 const TTL = 24 * 3600_000;
 const MAX_ROOMS = 500;
 const PLAYER_ACTIONS: Action['t'][] = ['play', 'second', 'decline', 'bid', 'pass', 'price', 'buy'];
+const newToken = () => randomBytes(18).toString('base64url');
+
+// Someone typed the name of an away seat on a new device: only the host may hand it over (server/index.ts).
+export class Claim extends RuleError {
+  constructor(public seat: Member) { super('That seat is away. Ask the host to let you back in.'); }
+}
 
 export class Rooms {
   rooms = new Map<string, Room>();
@@ -96,13 +102,15 @@ export class Rooms {
     return r;
   }
 
-  // club is the signed-in Club account (sub), if any.
+  // club is the Club account (sub) the server verified for this connection, if any.
   join(code: string, name: string, museum: number, club?: string) {
     const r = this.get(code);
     const clean = String(name ?? '').replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
-    // A dealer on a new phone or browser gets an away seat back by its name or Club account; a connected seat is never handed over.
-    const away = r.members.find(m => !m.connected && ((club && m.club === club) || (clean && m.name.toLowerCase() === clean.toLowerCase())));
-    if (away) return away;
+    // A verified Club account gets its away seat straight back; a connected seat is never handed over.
+    const mine = club && r.members.find(m => !m.connected && m.club === club);
+    if (mine) return mine;
+    const named = clean && r.members.find(m => !m.connected && m.name.toLowerCase() === clean.toLowerCase());
+    if (named) throw new Claim(named);
     if (r.game) throw new RuleError('This sale has already started');
     if (r.members.length >= 5) throw new RuleError('This sale is full (5 dealers)');
     if (!clean) throw new RuleError('Enter a name for your museum');
@@ -110,7 +118,7 @@ export class Rooms {
     const taken = new Set(r.members.map(m => m.museum));
     const mus = Number.isInteger(museum) && museum >= 0 && museum < MUSEUMS && !taken.has(museum)
       ? museum : [0, 1, 2, 3, 4].find(i => !taken.has(i))!;
-    const m: Member = { id: randomBytes(6).toString('hex'), token: randomBytes(18).toString('base64url'), name: clean, museum: mus, connected: true, club };
+    const m: Member = { id: randomBytes(6).toString('hex'), token: newToken(), name: clean, museum: mus, connected: true, club };
     r.members.push(m);
     this.save(r);
     return m;
@@ -125,6 +133,13 @@ export class Rooms {
     });
     if (!m) throw new RuleError('This seat belongs to someone else');
     return { r, m };
+  }
+
+  // The host let a dealer back in on a new device: a fresh token, so the old one stops working.
+  reissue(r: Room, m: Member) {
+    m.token = newToken();
+    this.save(r);
+    return m.token;
   }
 
   setMuseum(r: Room, m: Member, museum: number) {

@@ -8,7 +8,7 @@ import { RuleError, type Action } from '../shared/engine.ts';
 import { cachedImage } from './art/images.ts';
 import { clubRoutes, clubSub } from './club.ts';
 import type { Artwork } from './art/providers.ts';
-import { Rooms, type Room } from './rooms.ts';
+import { Claim, Rooms, type Member, type Room } from './rooms.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 4431);
@@ -64,9 +64,29 @@ if (existsSync(dist)) {
 const http = createServer(app);
 const io = new Server(http, { cors: { origin: false }, maxHttpBufferSize: 16_000 });
 const live = new Map<string, number>(); // member id -> open sockets
+// Name claims on away seats waiting for the host, by seat id.
+// shortcut: in memory, a restart drops pending asks and the dealer asks again; persist if that ever matters.
+const CLAIM_MS = Number(process.env.CLAIM_MS) || 120_000; // env only so tests need not wait two minutes
+const claims = new Map<string, { code: string; name: string; sock: Socket; timer: NodeJS.Timeout }>();
 
 async function broadcast(r: Room) {
-  for (const s of await io.in(r.code).fetchSockets()) s.emit('state', rooms.snapshot(r, s.data.member ?? null));
+  for (const s of await io.in(r.code).fetchSockets()) {
+    const me: string | null = s.data.member ?? null;
+    // Only whoever holds the gavel now sees who is asking for a seat back.
+    const asks = me && me === r.host ? [...claims].filter(([, c]) => c.code === r.code).map(([id, c]) => ({ id, name: c.name })) : [];
+    s.emit('state', { ...rooms.snapshot(r, me), claims: asks });
+  }
+}
+
+// Ends a claim and tells the asking device the answer.
+function settle(id: string, res: object) {
+  const c = claims.get(id);
+  if (!c) return;
+  clearTimeout(c.timer);
+  claims.delete(id);
+  c.sock.emit('claimed', res);
+  const r = rooms.rooms.get(c.code);
+  if (r) void broadcast(r);
 }
 
 function online(r: Room, id: string, delta: number) {
@@ -74,6 +94,7 @@ function online(r: Room, id: string, delta: number) {
   n > 0 ? live.set(id, n) : live.delete(id);
   const m = r.members.find(x => x.id === id);
   if (m) m.connected = n > 0;
+  if (m?.connected) settle(id, { ok: false, error: 'That dealer is back at the table.' });
 }
 
 type Ack = (res: { ok: true; [k: string]: unknown } | { ok: false; error: string }) => void;
@@ -111,6 +132,17 @@ io.on('connection', (socket: Socket) => {
         if (!(e instanceof RuleError)) console.error(event, e);
       }
     });
+  const withdraw = () => { for (const [id, c] of claims) if (c.sock === socket) settle(id, { ok: false, error: 'Request withdrawn.' }); };
+  // A name alone never opens a seat: park the ask until the host allows or denies it.
+  const ask = async (r: Room, seat: Member) => {
+    if (!r.members.find(x => x.id === r.host)?.connected) throw new RuleError('The host is away, so nobody can let you back in yet. Try again in a minute.');
+    if (claims.has(seat.id)) throw new RuleError('Someone is already asking for that seat');
+    withdraw();
+    const timer = setTimeout(() => settle(seat.id, { ok: false, error: 'The host did not answer. Try again.' }), CLAIM_MS);
+    claims.set(seat.id, { code: r.code, name: seat.name, sock: socket, timer });
+    await broadcast(r);
+    return { pending: true };
+  };
   const mine = () => {
     const r = rooms.get(socket.data.code);
     const m = r.members.find(x => x.id === socket.data.member);
@@ -125,9 +157,12 @@ io.on('connection', (socket: Socket) => {
     return { code: r.code, id: m.id, token: m.token };
   });
   handle('join', async ({ code, name, museum }) => {
-    find(code);
-    const m = rooms.join(code, name, museum, clubSub(socket.handshake));
-    const r = rooms.get(code);
+    const r = find(code);
+    let m: Member;
+    try { m = rooms.join(code, name, museum, clubSub(socket.handshake)); } catch (e) {
+      if (e instanceof Claim) return ask(r, e.seat);
+      throw e;
+    }
     bind(r, m.id);
     await broadcast(r);
     return { code: r.code, id: m.id, token: m.token };
@@ -147,7 +182,21 @@ io.on('connection', (socket: Socket) => {
   });
   handle('museum', async ({ museum }) => { const { r, m } = mine(); rooms.setMuseum(r, m, museum); await broadcast(r); return {}; });
   handle('host', async ({ to }) => { const { r, m } = mine(); rooms.setHost(r, m, to); await broadcast(r); return {}; });
-  handle('remove', async ({ id }) => { const { r, m } = mine(); rooms.remove(r, m, id); await broadcast(r); return {}; });
+  handle('remove', async ({ id }) => {
+    const { r, m } = mine();
+    rooms.remove(r, m, id);
+    settle(id, { ok: false, error: 'The host cleared that seat. Join again.' });
+    await broadcast(r);
+    return {};
+  });
+  handle('claim', async ({ id, allow }) => {
+    const { r, m } = mine();
+    if (r.host !== m.id) throw new RuleError('Only the host can let a dealer back in');
+    const c = claims.get(id), seat = r.members.find(x => x.id === id);
+    if (!c || c.code !== r.code || !seat) throw new RuleError('Nobody is asking for that seat');
+    settle(id, allow === true ? { ok: true, code: r.code, id, token: rooms.reissue(r, seat) } : { ok: false, error: 'The host said no.' });
+    return {};
+  });
   handle('start', async () => { const { r, m } = mine(); rooms.start(r, m); await broadcast(r); return {}; });
   handle('rematch', async () => { const { r, m } = mine(); rooms.rematch(r, m); await broadcast(r); return {}; });
   handle('leave', async () => {
@@ -168,6 +217,7 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('disconnect', () => {
     clearInterval(refill);
+    withdraw();
     const { code, member } = socket.data;
     if (!code || !member) return;
     const r = rooms.rooms.get(code);
