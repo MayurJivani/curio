@@ -71,6 +71,7 @@ function Entry() {
               disabled={knock.state === 'starting'} onClick={() => void knock.toggle()}>{knock.label} <Beta /></button>
           </div>
           {knock.help && <p role="status" className="mt-1 text-xs text-dust">{knock.help}</p>}
+          {code.length === 4 && <button type="button" className="mt-2 text-sm underline hover:text-vermilion" onClick={() => navigate(`/r/${code}/table`)}>Show the table on this screen</button>}
         </div>
       ))}
       <label className="mb-4 block">

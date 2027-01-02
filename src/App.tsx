@@ -4,6 +4,7 @@ import { useCatalog } from './art';
 import { Landing, MuseumPicker } from './Landing';
 import { Lobby } from './Lobby';
 import { bind, forget, remember, saved, send, unbind, useSnapshot } from './net';
+import { PhoneGate } from './PhoneGate';
 import { Saleroom } from './Saleroom';
 import { ClubLabel, Icon, Wordmark } from './ui';
 
@@ -62,7 +63,8 @@ function Room({ code, table }: { code: string; table: boolean }) {
     if (s.game) return <Notice title="This sale is under way" body="Seats are taken. You can still watch the table." action={<button className="btn" onClick={() => navigate(`/r/${code}/table`)}>Watch the table</button>} />;
     return <JoinHere code={code} taken={s.room.members.map(m => m.museum)} onJoined={() => setStatus('ok')} error={error} setError={setError} />;
   }
-  return s.game ? <Saleroom s={s} /> : <Lobby s={s} />;
+  const view = s.game ? <Saleroom s={s} /> : <Lobby s={s} />;
+  return table ? <PhoneGate code={code} join={!s.game || !!saved(code)}>{view}</PhoneGate> : view;
 }
 
 let partyJoined = false; // auto-join once per page, even under StrictMode's double effects
@@ -102,7 +104,7 @@ function JoinHere({ code, taken, onJoined, error, setError }: { code: string; ta
   );
 }
 
-function Notice({ title, body, action, children }: { title: string; body?: string; action?: React.ReactNode; children?: React.ReactNode }) {
+export function Notice({ title, body, action, children }: { title: string; body?: string; action?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
       <a href="/" onClick={e => { e.preventDefault(); navigate('/'); }} className="mb-10"><Wordmark className="text-4xl" /></a>
