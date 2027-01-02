@@ -27,6 +27,8 @@ Every card is a real public-domain painting from the open-access collections of 
 ## How to play
 
 - Open a saleroom and share the four-letter code or link. Phones work as private paddles.
+- Dealers can also join by scanning a QR code or by sound (Knock, in beta): the lobby announces the code above hearing and phones tap Listen.
+- Sign in with Futile Club (club.futile.studio) to fill in your dealer name. Curio keeps no accounts of its own.
 - Open `/r/CODE/table` on a laptop or TV for a shared display with no private information.
 - Five auction types: open, once around, hidden (sealed bids), fixed price and double.
 - A round ends when the fifth painting by one artist comes up. Market values add up across rounds.
@@ -39,7 +41,7 @@ Node 20+.
 ```sh
 npm install
 npm run dev        # API on :4431, Vite on :5173
-npm test           # rules engine + artwork normalisation
+npm test           # rules engine, artwork normalisation, Club sign-in, join codes
 npm run typecheck
 npm run build && npm start   # production on :4431
 npx tsx scripts/soak.ts http://localhost:4431 6   # real Socket.IO clients play 6 full games
@@ -52,6 +54,8 @@ State is saved as JSON under `DATA_DIR` (default `./data`). Rooms survive a rest
 
 - `PORT`: HTTP and Socket.IO port, default `4431`.
 - `DATA_DIR`: where rooms and the image cache live, default `./data`.
+- `PUBLIC_URL`: the game's own origin, used for the Club sign-in callback. Default `http://localhost:PORT`.
+- `CLUB_URL`: optional, the Futile Club origin. Default `https://club.futile.studio`.
 
 ## How it is built
 
