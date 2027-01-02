@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { useEffect } from 'react';
 import { ARTISTS, type Purchase } from '../shared/engine';
 import { navigate } from './App';
 import { ARTIST_META, Painting } from './art';
@@ -89,6 +90,7 @@ export function RoundResults({ ctx, onClose }: { ctx: Ctx; onClose: () => void }
 }
 
 const profit = (l: Purchase) => (l.soldFor ?? 0) - l.paid;
+const reported = new Set<string>(); // one Futile Party report per finished game
 
 export function FinalResults({ ctx }: { ctx: Ctx }) {
   const { g, names, s } = ctx;
@@ -99,6 +101,16 @@ export function FinalResults({ ctx }: { ctx: Ctx }) {
   const paid = g.ledger.filter(l => l.paid > 0 || (l.soldFor ?? 0) > 0);
   const best = paid.slice().sort((a, b) => profit(b) - profit(a))[0];
   const worst = paid.slice().sort((a, b) => profit(a) - profit(b))[0];
+  useEffect(() => {
+    const fp = window.FutileParty, id = `${s.room.code}:${g.seed}`;
+    if (!fp?.isHost || reported.has(id)) return;
+    reported.add(id);
+    fp.results(order.map(i => ({ name: names[i], score: g.players[i].cash })), {
+      rounds: g.round,
+      highlights: [`Most valuable artist: ${ARTISTS[topArtist]}`, ...(best && profit(best) > 0 ? [`Best purchase: ${names[best.seat]}, +${money(profit(best))}`] : [])],
+      over: true,
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const hall = (label: string, l?: Purchase) => l && (
     <div className="flex gap-4 border-t border-ink pt-4">
       <div className="flex w-24 shrink-0 gap-1">{l.cards.map(c => <div key={c.id} className="hung hung-tight flex-1"><Painting id={s.room.art[c.id]} /></div>)}</div>

@@ -28,7 +28,7 @@ export function MuseumPicker({ value, onChange, taken = [] }: { value: number; o
 
 function Entry() {
   const [mode, setMode] = useState<'create' | 'join'>('create');
-  const [name, setName] = useState(() => localStorage.getItem('curio:name') ?? '');
+  const [name, setName] = useState(() => (window.FutileParty?.active && window.FutileParty.name?.slice(0, 18)) || (localStorage.getItem('curio:name') ?? ''));
   const [code, setCode] = useState('');
   const [museum, setMuseum] = useState(0);
   const [error, setError] = useState('');
@@ -46,6 +46,7 @@ function Entry() {
     setBusy(false);
     if (!res.ok) return setError(res.error);
     remember(res.code, res.id, res.token);
+    if (mode === 'create' && window.FutileParty?.isHost) window.FutileParty.room(res.code);
     navigate(`/r/${res.code}`);
   }
 

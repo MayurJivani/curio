@@ -65,11 +65,14 @@ function Room({ code, table }: { code: string; table: boolean }) {
   return s.game ? <Saleroom s={s} /> : <Lobby s={s} />;
 }
 
+let partyJoined = false; // auto-join once per page, even under StrictMode's double effects
+
 function JoinHere({ code, taken, onJoined, error, setError }: { code: string; taken: number[]; onJoined: () => void; error: string; setError: (e: string) => void }) {
-  const [name, setName] = useState(() => localStorage.getItem('curio:name') ?? '');
+  const party = window.FutileParty?.active && window.FutileParty.name?.slice(0, 18);
+  const [name, setName] = useState(() => party || (localStorage.getItem('curio:name') ?? ''));
   const [museum, setMuseum] = useState(() => [0, 1, 2, 3, 4].find(i => !taken.includes(i)) ?? 0);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
     localStorage.setItem('curio:name', name.trim());
     unbind();
     const r = await send('join', { code, name, museum });
@@ -82,6 +85,7 @@ function JoinHere({ code, taken, onJoined, error, setError }: { code: string; ta
     await bind('resume', { code, id: r.id, token: r.token });
     onJoined();
   }
+  useEffect(() => { if (party && !partyJoined) { partyJoined = true; void submit(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Notice title={`Sale ${code}`} body="Take a seat. Your phone becomes your private paddle.">
       <form onSubmit={submit} className="mt-6 w-full max-w-sm space-y-4 text-left">
